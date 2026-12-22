@@ -80,13 +80,15 @@ COVER_TOP = 22.0 + COVER_RAISE
 # bonnet's own barrel jack (photo est. x -38..-20, y 17..31) so the wires are ~2 cm.
 # Plan: desolder the bonnet jack, wire its pads to the DC-022 lugs (a plug in the bonnet
 # jack would sit inside this keep-out). PLACEHOLDER until Q1..Q4 measured.
-# User's two DC-022 listings: thread Ø12 / Ø11.5, flange Ø13.7x2.0 / Ø14x1.5, 16.3 below flange.
-# Sized to fit both; if the real thread measures 11.5, JACK_HOLE_D = 11.8 gives a snugger hole.
+# Jack = MX "Casio" round chassis socket 2.1x5.5 (mdrelectronics MX 1741): thread runs to the
+# front face, no front flange; fitted from INSIDE (rear shoulder against the boss), hex nut
+# screwed on from OUTSIDE. No dimensions published -> PLACEHOLDERS from the product photo
+# (thread ~Ø12). Do NOT print the cover until J1..J6 are measured (measure_guide_3).
 JACK_POS = (-46.0, 24.0)
-JACK_HOLE_D = 12.3
-JACK_FLANGE_D = 14.0       # recess = this + 0.5; flange sits flush (+-0.3) in the back face
-JACK_FLANGE_T = 1.8        # recess depth
-JACK_BOSS_R, JACK_BOSS_T = 10.0, 2.5   # local thickening under the plate for the nut
+JACK_HOLE_D = 12.3         # = J1 thread OD + 0.3
+JACK_FLANGE_D = 0.0        # 0 = no outside recess (this jack has no front flange)
+JACK_FLANGE_T = 0.0
+JACK_BOSS_R, JACK_BOSS_T = 10.0, 2.5   # wall at jack = plate 2 + boss 2.5 = 4.5 (must be < J2 - J4)
 JACK_KEEPOUT_R = 9.0       # free radius inside for nut + body (checked, not cut)
 
 # Legs
@@ -258,8 +260,9 @@ def build():
                  cyl(x, y, seat_z, COVER_TOP + 1, r_cb)]
     jx, jy = JACK_POS
     adds += [cyl(jx, jy, ceil_z - JACK_BOSS_T, ceil_z + 0.01, JACK_BOSS_R)]
-    cuts += [cyl(jx, jy, ceil_z - JACK_BOSS_T - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2),
-             cyl(jx, jy, COVER_TOP - JACK_FLANGE_T, COVER_TOP + 1.0, JACK_FLANGE_D / 2 + 0.25)]
+    cuts += [cyl(jx, jy, ceil_z - JACK_BOSS_T - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2)]
+    if JACK_FLANGE_D > 0:
+        cuts += [cyl(jx, jy, COVER_TOP - JACK_FLANGE_T, COVER_TOP + 1.0, JACK_FLANGE_D / 2 + 0.25)]
     COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance. Legs slide onto the pins along -z, so the slot must be a
