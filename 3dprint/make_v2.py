@@ -277,6 +277,54 @@ def build():
     return frame, legs, COV, report
 
 
+def tolerance_comb():
+    """60 x 40 x 4 plate, 3 rows of 5, smallest size at the chamfered corner, growing along +x."""
+    rows = [(7.0, [3.3, 3.4, 3.5, 3.6, 3.8], 'through'),     # M3 clearance
+            (19.0, [4.1, 4.2, 4.3, 4.4, 4.5], 'through'),    # dowel pin: snug / slip
+            (32.0, [6.6, 6.7, 6.8, 6.9, 7.0], 'socket')]     # spigot socket, 1.8 deep + chamfer
+    plate = boxz(0, 60, 0, 40, 0, 4)
+    plate = plate - mf.Manifold.cube([8, 8, 10], center=True).rotate([0, 0, 45]).translate([0, 0, 2])
+    cuts = []
+    for y, ds, kind in rows:
+        for i, dd in enumerate(ds):
+            x = 6 + 12 * i
+            if kind == 'through':
+                cuts.append(cyl(x, y, -1, 5, dd / 2))
+            else:
+                cuts += [cyl(x, y, 4 - SOCKET_H, 5, dd / 2),
+                         cyl(x, y, 4 - SOCKET_CH, 4.01, dd / 2, dd / 2 + SOCKET_CH)]
+    key = cyl(0, 0, 0, 3, 6) + cyl(0, 0, 3, 3 + SPIGOT_H - 0.4, SPIGOT_OD / 2) + \
+        cyl(0, 0, 3 + SPIGOT_H - 0.4, 3 + SPIGOT_H, SPIGOT_OD / 2, SPIGOT_OD / 2 - 0.4)
+    return plate - union(cuts), key
+
+
+def export_tests(frame, legs, cover):
+    T = os.path.join(OUT, 'test_prints')
+    os.makedirs(T, exist_ok=True)
+
+    def save(m, name, flip=False):
+        t = to_tm(m)
+        if flip:
+            t.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
+        t.apply_translation([-t.bounds[:, 0].mean(), -t.bounds[:, 1].mean(), -t.bounds[0, 2]])
+        t.export(os.path.join(T, name + '.stl'))
+        print(f'  test {name:22s} watertight={t.is_watertight} bodies={len(t.split(only_watertight=False))} '
+              f'{t.volume / 1000 * 1.24:.1f} g  size {np.ptp(t.bounds, axis=0).round(1).tolist()}')
+
+    print('--- test prints (v2/test_prints)')
+    comb, key = tolerance_comb()
+    save(comb, '1_tolerance_comb')
+    save(key, '1_spigot_key')
+    # panel pocket fit + all 6 screw positions (frame slice z -4..1.5, foot removed)
+    save(frame ^ boxz(-BIG, BIG, -BIG, 66.0, -4.0, 1.5), '2_panel_fit_ring')
+    # left foot corner, assembles like the real thing: frame + leg stub on pins + cover
+    save(frame ^ boxz(-66.5, -30.0, 44.0, 80.0, 0.0, Z_CUT), '3_corner_frame')
+    save(legs ^ boxz(-BIG, 0.0, -BIG, BIG, Z_CUT, 26.0), '3_corner_leg_stub')
+    save(cover ^ boxz(-66.5, -30.0, 12.0, 66.5, 0.0, 40.0), '3_corner_cover', flip=True)
+    # side boss: panel screw M3x10 flat into insert A/B
+    save(frame ^ boxz(-66.5, -44.0, -12.0, 12.0, 0.0, Z_CUT), '4_side_boss')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     frame, legs, cover, report = build()
@@ -298,12 +346,7 @@ def main():
         print('leg', side, leg.is_watertight, round(leg.volume, 1))
         leg.apply_translation([0, 0, -leg.bounds[0, 2]])
         leg.export(os.path.join(OUT, f'leg_{side}_v2.stl'))
-    # fit test: 5.5 mm slice of the frame (pocket rim + the 6 screw bosses), foot cut off.
-    # Lay panel LED-down, drop this over its back, all 6 M3 screws must start by hand.
-    ring = to_tm(frame ^ boxz(-BIG, BIG, -BIG, 66.0, -4.0, 1.5))
-    ring.apply_translation([0, 0, -ring.bounds[0, 2]])
-    ring.export(os.path.join(OUT, 'test_fit_ring.stl'))
-    print('test ring', ring.is_watertight, round(ring.volume, 1), ring.bounds.round(1).tolist())
+    export_tests(frame, legs, cover)
     # assembly-coordinate copies for checking only (NOT for printing)
     chk = os.path.join(OUT, 'check_only_not_for_print')
     os.makedirs(chk, exist_ok=True)
