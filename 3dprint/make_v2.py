@@ -22,7 +22,8 @@ import os
 import numpy as np
 import trimesh
 import manifold3d as mf
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, Point, box as sbox
+from shapely.ops import unary_union
 from shapely.geometry.polygon import orient
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,9 +58,11 @@ HOLE_D = 3.6               # M3 clearance (printed holes shrink; absorbs small p
 CB_COVER_D = COVER_HEAD_D + 0.7
 CB_PANEL_D = PANEL_HEAD_D + 0.7
 
-# Bosses
-S_BOSS_R = 5.0
-C_BOSS_R = 4.5
+# Bosses: round columns tied into the 2 mm walls with concave fillets
+WALL_IN = 64.0             # inner face of the walls (frame above z 0, cover)
+S_BOSS_R, S_FILLET = 5.5, 5.0
+C_BOSS_R, C_FILLET = 5.0, 4.0
+SIDE_BOSS = 4.0            # original half-round wall boss at (+-64, 0), kept under the C bosses
 
 # Cover -> frame locating spigots on the S columns
 SPIGOT_OD, SPIGOT_H = 6.4, 1.5
@@ -136,6 +139,30 @@ def extrude_yz(poly, x0, x1):
     return m.transform(M)
 
 
+def extrude_xy(poly, z0, z1):
+    """Extrude an (x, y) shapely polygon from z0 to z1."""
+    polys = list(poly.geoms) if hasattr(poly, 'geoms') else [poly]
+    loops = []
+    for p in polys:
+        p = orient(p, 1.0)
+        loops.append(np.asarray(p.exterior.coords)[:-1])
+        loops += [np.asarray(r.coords)[:-1] for r in p.interiors]
+    return mf.Manifold.extrude(mf.CrossSection(loops), z1 - z0).translate([0.0, 0.0, z0])
+
+
+def wall_boss_2d(cx, cy, r, fillet, wall, extra=()):
+    """Round boss joined to the nearest wall ('x' or 'y') by concave fillets of radius `fillet`."""
+    reach = r + 2 * fillet + 2
+    if wall == 'y':
+        sy = np.sign(cy)
+        strip = sbox(cx - reach, min(sy * WALL_IN, sy * (WALL_IN + 1)), cx + reach, max(sy * WALL_IN, sy * (WALL_IN + 1)))
+    else:
+        sx = np.sign(cx)
+        strip = sbox(min(sx * WALL_IN, sx * (WALL_IN + 1)), cy - reach, max(sx * WALL_IN, sx * (WALL_IN + 1)), cy + reach)
+    shape = unary_union([Point(cx, cy).buffer(r, 64), strip] + list(extra))
+    return shape.buffer(fillet, 64).buffer(-fillet, 64)        # morphological closing = fillets
+
+
 # ---------------------------------------------------------------------- build
 def build():
     src = trimesh.load(os.path.join(HERE, 'rahmenwaveshare64x64-original.stl'))
@@ -172,44 +199,42 @@ def build():
     frame = ORG ^ boxz(-BIG, BIG, -BIG, BIG, -50, Z_CUT)
     legs = ORG ^ boxz(-BIG, BIG, -BIG, BIG, Z_CUT + 0.02, 300)
 
-    # ---- FRAME: fill old features
-    fills = []
-    fills += [cyl(0, sy * 57.0, 0, Z_CUT, 3.1) for sy in (1, -1)]                 # old centre screw + counterbore
-    fills += [cyl(x, y, 0, Z_CUT, 2.25) for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]]  # old cover holes
-    frame = frame + union(fills)
+    # ---- FRAME: clear every old boss inside the walls (old centre panel-screw bosses + arcs,
+    #      old cover-screw corner bosses, side half-rounds); keep the solid leg bases
+    inside = boxz(-WALL_IN, WALL_IN, -WALL_IN, WALL_IN, -0.5, Z_CUT + 1)
+    keep = union([boxz(56.0, 70.0, 40.0, 100.0, -50, 50), boxz(-70.0, -56.0, 40.0, 100.0, -50, 50)])
+    frame = frame - (inside - keep)
 
     # ---- FRAME: S columns (cover screw passes through) + C bosses (panel screw)
     adds, cuts = [], []
     for x, y in S_POS:
-        sy = np.sign(y)
-        web = boxz(x - S_BOSS_R + 1, x + S_BOSS_R - 1, min(y, sy * 64.5), max(y, sy * 64.5), 0, Z_CUT)
-        adds += [cyl(x, y, 0, Z_CUT, S_BOSS_R), web]
+        adds += [extrude_xy(wall_boss_2d(x, y, S_BOSS_R, S_FILLET, 'y'), 0, Z_CUT)]
         cuts += [cyl(x, y, -1, Z_CUT + 1, HOLE_D / 2),
                  cyl(x, y, Z_CUT - SOCKET_H, Z_CUT + 0.01, SOCKET_D / 2),
                  cyl(x, y, Z_CUT - SOCKET_CH, Z_CUT + 0.01, SOCKET_D / 2, SOCKET_D / 2 + SOCKET_CH)]
     for x, y in C_POS:
         sx = np.sign(x)
-        web = boxz(min(x, sx * 64.5), max(x, sx * 64.5), y - C_BOSS_R + 0.5, y + C_BOSS_R - 0.5, 0, ledge_t)
-        adds += [cyl(x, y, 0, ledge_t, C_BOSS_R), web]
+        side = Point(sx * WALL_IN, 0).buffer(SIDE_BOSS, 64)
+        adds += [extrude_xy(wall_boss_2d(x, y, C_BOSS_R, C_FILLET, 'x', [side]), 0, Z_CUT)]
         cuts += [cyl(x, y, -1, ledge_t + 0.01, HOLE_D / 2),
                  cyl(x, y, ledge_t, Z_CUT + 1, CB_PANEL_D / 2)]
     frame = (frame + union(adds)) - union(cuts)
     frame = frame ^ boxz(-BIG, BIG, -BIG, BIG, -50, Z_CUT)        # keep everything below the seam
 
-    # ---- COVER: fill old features
-    cfills = [cyl(x, y, 12.0, COVER_TOP, 3.15) for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]]
-    COV = COV + union(cfills)
+    # ---- COVER: clear every old boss/arc under the plate, then plug the old holes in the plate
+    ceil_z = 20.0 + COVER_RAISE
+    COV = COV - boxz(-WALL_IN, WALL_IN, -WALL_IN, WALL_IN, 11.0, ceil_z)
+    COV = COV + union([cyl(x, y, ceil_z - 0.01, COVER_TOP, 3.15)
+                       for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]])
 
     # ---- COVER: S columns, counterbores (with bridging layers), spigots
     adds, cuts = [], []
     for x, y in S_POS:
-        sy = np.sign(y)
-        wall_y = sy * 64.5
-        web = boxz(x - S_BOSS_R + 1, x + S_BOSS_R - 1, min(y, wall_y), max(y, wall_y), 12.0, COVER_TOP)
+        web = extrude_xy(wall_boss_2d(x, y, S_BOSS_R, S_FILLET, 'y'), 12.0, ceil_z + 0.01)
         # spigot with a 0.4 mm lead-in chamfer at its tip
         spig = cyl(x, y, 12.0 - SPIGOT_H + 0.4, 12.01, SPIGOT_OD / 2) + \
             cyl(x, y, 12.0 - SPIGOT_H, 12.0 - SPIGOT_H + 0.4, SPIGOT_OD / 2 - 0.4, SPIGOT_OD / 2)
-        adds += [cyl(x, y, 12.0, COVER_TOP, S_BOSS_R), web, spig]
+        adds += [web, spig]
         r_cb = CB_COVER_D / 2
         cuts += [cyl(x, y, 12.0 - SPIGOT_H - 1, seat_z - 0.48 + 0.001, HOLE_D / 2),
                  boxz(x - HOLE_D / 2, x + HOLE_D / 2, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.48, seat_z - 0.24 + 0.001),
