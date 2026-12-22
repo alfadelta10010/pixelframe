@@ -183,9 +183,8 @@ def build():
         sy = np.sign(y)
         wall_y = sy * 64.5
         web = boxz(x - S_BOSS_R + 1, x + S_BOSS_R - 1, min(y, wall_y), max(y, wall_y), 12.0, 22.0)
-        spig = cyl(x, y, 12.0 - SPIGOT_H, 12.01, SPIGOT_OD / 2) - \
-            cyl(x, y, 12.0 - SPIGOT_H - 1, 12.0 - SPIGOT_H + 0.4, SPIGOT_OD / 2 + 1, SPIGOT_OD / 2 - 0.4) * 0 \
-            if False else cyl(x, y, 12.0 - SPIGOT_H + 0.4, 12.01, SPIGOT_OD / 2) + \
+        # spigot with a 0.4 mm lead-in chamfer at its tip
+        spig = cyl(x, y, 12.0 - SPIGOT_H + 0.4, 12.01, SPIGOT_OD / 2) + \
             cyl(x, y, 12.0 - SPIGOT_H, 12.0 - SPIGOT_H + 0.4, SPIGOT_OD / 2 - 0.4, SPIGOT_OD / 2)
         adds += [cyl(x, y, 12.0, 22.0, S_BOSS_R), web, spig]
         r_cb = CB_COVER_D / 2
