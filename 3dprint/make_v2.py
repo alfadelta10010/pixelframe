@@ -99,7 +99,7 @@ BONNET_JACK = (-EDGE_MEAS + 26.60, -EDGE_MEAS + 26.60 + 14.0,  # x: mouth -36.5,
 #  'dc022'  : DC-022 (user's drawings): thread Ø11.5-12, front flange Ø13.7-14 x 1.5-2.0, fitted
 #             from OUTSIDE, flange sits flush in a recess, nut inside on a boss. Backup part.
 JACK_TYPE = 'mx1741'
-JACK_POS = (-48.0, (BONNET_JACK[2] + BONNET_JACK[3]) / 2)
+JACK_POS = (-48.5, (BONNET_JACK[2] + BONNET_JACK[3]) / 2)
 # dc022
 DC_HOLE_D, DC_FLANGE_D, DC_FLANGE_T, DC_BOSS_T = 12.3, 14.0, 1.8, 2.5
 # mx1741, measured
