@@ -160,7 +160,9 @@ def wall_boss_2d(cx, cy, r, fillet, wall, extra=()):
         sx = np.sign(cx)
         strip = sbox(min(sx * WALL_IN, sx * (WALL_IN + 1)), cy - reach, max(sx * WALL_IN, sx * (WALL_IN + 1)), cy + reach)
     shape = unary_union([Point(cx, cy).buffer(r, 64), strip] + list(extra))
-    return shape.buffer(fillet, 64).buffer(-fillet, 64)        # morphological closing = fillets
+    shape = shape.buffer(fillet, 64).buffer(-fillet, 64)       # morphological closing = fillets
+    lim = WALL_IN + 1.0                                        # never past mid-wall: outside stays flush
+    return shape.intersection(sbox(-lim, -lim, lim, lim))
 
 
 # ---------------------------------------------------------------------- build
@@ -279,9 +281,11 @@ def main():
         print('leg', side, leg.is_watertight, round(leg.volume, 1))
         leg.apply_translation([0, 0, -leg.bounds[0, 2]])
         leg.export(os.path.join(OUT, f'leg_{side}_v2.stl'))
-    # assembly-coordinate copies for checking
-    fr.export(os.path.join(OUT, 'asm_frame.stl')); cv.export(os.path.join(OUT, 'asm_cover.stl'))
-    to_tm(legs).export(os.path.join(OUT, 'asm_legs.stl'))
+    # assembly-coordinate copies for checking only (NOT for printing)
+    chk = os.path.join(OUT, 'check_only_not_for_print')
+    os.makedirs(chk, exist_ok=True)
+    fr.export(os.path.join(chk, 'asm_frame.stl')); cv.export(os.path.join(chk, 'asm_cover.stl'))
+    to_tm(legs).export(os.path.join(chk, 'asm_legs.stl'))
 
 
 if __name__ == '__main__':
