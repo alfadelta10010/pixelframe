@@ -352,6 +352,10 @@ def main():
         print('leg', side, leg.is_watertight, round(leg.volume, 1))
         leg.apply_translation([0, 0, -leg.bounds[0, 2]])
         leg.export(os.path.join(OUT, f'leg_{side}_v2.stl'))
+    # dowel pins: separate parts, Ø4 x 19, 0.5 chamfers, printed upright (as in phase 1). 4 + 2 spare.
+    pin = cyl(0, 0, 0, 0.5, 1.5, 2.0) + cyl(0, 0, 0.5, 18.5, 2.0) + cyl(0, 0, 18.5, 19.0, 2.0, 1.5)
+    pins = union([pin.translate([8.0 * (i % 3), 8.0 * (i // 3), 0]) for i in range(6)])
+    to_tm(pins).export(os.path.join(OUT, 'dowel_pins_x6.stl'))
     export_tests(frame, legs, cover)
     # assembly-coordinate copies for checking only (NOT for printing)
     chk = os.path.join(OUT, 'check_only_not_for_print')
