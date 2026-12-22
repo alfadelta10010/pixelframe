@@ -121,6 +121,12 @@ DOWELS = [(sx * 61.0, y) for sx in (1, -1) for y in (59.513, 75.513)]
 D_FRAME, D_LEG = 4.4, 4.1  # frame slip / leg snug: pins glued into the LEGS (device ships without legs)
 DOWEL_DEPTH = 10.0
 DOWEL_CH = 0.6
+# Print file for the legs: both legs are the same shape (each is symmetric about its own
+# mid-plane x = +-61), so ONE file, printed twice. Printed lying on a side face: layers run
+# along the leg (strong in bending; upright the layers cross the strut), 10 mm tall instead of
+# 99 mm (far fewer layers -> cheaper). Pin holes then lie horizontal -> teardrop, a bit larger
+# (pins are epoxied in, so the extra room is glue gap).
+LEG_FLAT_D = 4.2
 
 SEG = 64
 BIG = 400.0
@@ -430,11 +436,22 @@ def main():
     f = fr.copy(); f.apply_translation([0, 0, -f.bounds[0, 2]]); f.export(os.path.join(OUT, 'frame_v2.stl'))
     c = cv.copy(); c.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
     c.apply_translation([0, 0, -c.bounds[0, 2]]); c.export(os.path.join(OUT, 'cover_v2.stl'))
-    for leg in to_tm(legs).split(only_watertight=False):
-        side = 'right' if leg.centroid[0] > 0 else 'left'
-        print('leg', side, leg.is_watertight, round(leg.volume, 1))
-        leg.apply_translation([0, 0, -leg.bounds[0, 2]])
-        leg.export(os.path.join(OUT, f'leg_{side}_v2.stl'))
+    # legs: one print file, print 2 (see LEG_FLAT_D). Left leg, outer face (x -66) on the bed,
+    # so "up" while printing = +x: teardrop points that way.
+    leg = legs ^ boxz(-BIG, 0.0, -BIG, BIG, -BIG, BIG)
+    r = LEG_FLAT_D / 2
+    for x, y in DOWELS:
+        if x > 0:
+            continue
+        tip = Polygon([(x + r * np.cos(np.pi / 4), y + r * np.sin(np.pi / 4)), (x + r * np.sqrt(2), y),
+                       (x + r * np.cos(np.pi / 4), y - r * np.sin(np.pi / 4)), (x, y)])
+        leg = leg - extrude_xy(unary_union([Point(x, y).buffer(r, 64), tip]), Z_CUT - 0.01, Z_CUT + DOWEL_DEPTH)
+    flat = to_tm(leg.rotate([0.0, -90.0, 0.0]))                 # x -> z: outer face down
+    flat.apply_translation([-flat.bounds[:, 0].mean(), -flat.bounds[:, 1].mean(), -flat.bounds[0, 2]])
+    bed = flat.area_faces[(flat.face_normals[:, 2] < -0.999) & (flat.triangles_center[:, 2] < 1e-3)].sum()
+    print('leg print file', flat.is_watertight, round(flat.volume, 1), 'size', np.ptp(flat.bounds, axis=0).round(1).tolist(),
+          'bed contact', round(bed, 0), 'mm2')
+    flat.export(os.path.join(OUT, 'leg_v2_print_x2.stl'))
     # dowel pins: separate parts, Ø4 x 19, 0.5 chamfers, printed upright (as in phase 1). 4 + 2 spare.
     pin = cyl(0, 0, 0, 0.5, 1.5, 2.0) + cyl(0, 0, 0.5, 18.5, 2.0) + cyl(0, 0, 18.5, 19.0, 2.0, 1.5)
     pins = union([pin.translate([8.0 * (i % 3), 8.0 * (i // 3), 0]) for i in range(6)])
