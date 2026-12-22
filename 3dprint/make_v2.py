@@ -393,12 +393,33 @@ def export_tests(frame, legs, cover):
     save(frame ^ boxz(-66.5, -44.0, -12.0, 12.0, 0.0, Z_CUT), '4_side_boss')
 
 
+def clearance_report(frame, legs, cover):
+    """Volumes that must stay free of every printed part (0.000 = clear)."""
+    jx, jy = JACK_POS
+    px0, px1, py0, py1 = PI_BOX
+    bx0, bx1, by0, by1 = BONNET_JACK
+    keep = {'Pi + bonnet, +1 mm': boxz(px0 - 1, px1 + 1, py0 - 1, py1 + 1, -6.0, PI_TOP_Z + 1.0),
+            'bonnet jack, +1 mm': boxz(bx0 - 1, bx1 + 1, by0 - 1, by1 + 1, 0.0, PI_TOP_Z + 1.0)}
+    if JACK_TYPE == 'mx1741':
+        z_sh = COVER_TOP - MX_FLUSH - MX_THREAD_L
+        body = cyl(jx, jy, z_sh - MX_TAIL - 3.0, z_sh - 0.01, JACK_KEEPOUT_R)   # + 3 mm for wires
+    else:
+        body = cyl(jx, jy, 6.0, 20.0 + COVER_RAISE - DC_BOSS_T - 0.01, 9.0)
+    keep['jack body + tabs + wires'] = body
+    print('--- clearance (intersection volume, mm3)')
+    for name, k in keep.items():
+        vols = [round((k ^ p).volume(), 3) for p in (frame, legs, cover)]
+        print(f'  {name:26s} frame {vols[0]}  legs {vols[1]}  cover {vols[2]}')
+    print(f'  jack body edge -> bonnet jack mouth: {bx0 - (jx + JACK_KEEPOUT_R):.2f} mm')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     frame, legs, cover, report = build()
-    print('--- screw report')
+    print('--- screw / jack report')
     for k, v in report.items():
         print(f'  {k}: {v:.2f}')
+    clearance_report(frame, legs, cover)
 
     fr = to_tm(frame)
     cv = to_tm(cover)
