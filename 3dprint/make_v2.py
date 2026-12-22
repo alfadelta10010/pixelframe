@@ -23,6 +23,7 @@ import numpy as np
 import trimesh
 import manifold3d as mf
 from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'v2')
@@ -114,9 +115,10 @@ def extrude_yz(poly, x0, x1):
     polys = list(poly.geoms) if hasattr(poly, 'geoms') else [poly]
     loops = []
     for p in polys:
+        p = orient(p, 1.0)                   # exterior CCW, holes CW (Positive fill rule)
         loops.append(np.asarray(p.exterior.coords)[:-1])
         loops += [np.asarray(r.coords)[:-1] for r in p.interiors]
-    cs = mf.CrossSection(loops, mf.FillRule.EvenOdd)
+    cs = mf.CrossSection(loops)
     m = mf.Manifold.extrude(cs, x1 - x0)          # (u, v, w) = (y, z, x - x0)
     M = [[0, 0, 1, x0], [1, 0, 0, 0], [0, 1, 0, 0]]
     return m.transform(M)
