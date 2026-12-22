@@ -39,7 +39,12 @@ OUT = os.path.join(HERE, 'v2')
 C_X = 113.23 / 2           # M1 A-B
 S_X = 87.69 / 2            # M2/M3 C-E, D-F
 S_Y = 113.33 / 2           # M4/M5 C-D, E-F
-PAT_DX, PAT_DY = 0.0, 0.0  # insert pattern centre vs pocket centre (unverified edge readings)
+# Pattern centre vs pocket centre, from edge readings (gap+span averaged):
+#   -x edge->A 6.54, +x edge->B 6.525 (e6) -> dx +0.008;  -y edge->C 6.46, +y edge->D 6.45 (e5) -> dy +0.005
+# -> centred. Readings put the panel edges at +-63.13 (pocket is +-64): consistent caliper/edge bias,
+#    so Q1..Q4 below are referenced to EDGE_MEAS, not 64.
+PAT_DX, PAT_DY = 0.0, 0.0
+EDGE_MEAS = 63.13
 S_POS = [(sx * S_X + PAT_DX, sy * S_Y + PAT_DY) for sx in (1, -1) for sy in (1, -1)]
 C_POS = [(sx * C_X + PAT_DX, PAT_DY) for sx in (1, -1)]
 INSERT_TOP_Z = 0.0         # insert boss top = panel back plane (depth was measured from there)
