@@ -80,10 +80,13 @@ COVER_TOP = 22.0 + COVER_RAISE
 # bonnet's own barrel jack (photo est. x -38..-20, y 17..31) so the wires are ~2 cm.
 # Plan: desolder the bonnet jack, wire its pads to the DC-022 lugs (a plug in the bonnet
 # jack would sit inside this keep-out). PLACEHOLDER until Q1..Q4 measured.
-# Common DC-022 = M8 thread (Ø8 panel hole), nut inside. Hole = measured thread OD + 0.3.
+# User's DC-022 drawing: thread ~Ø12 (nut bore Ø11 -> M12x1), flange Ø13.7 x 2.0, 18.2 long.
 JACK_POS = (-46.0, 24.0)
-JACK_HOLE_D = 8.3
-JACK_KEEPOUT_R = 7.0       # free radius inside for nut + body (checked, not cut)
+JACK_HOLE_D = 12.3         # thread OD + 0.3  (if J1 measures 11 -> 11.3)
+JACK_FLANGE_D = 13.7       # flange sits in a flush recess in the back face
+JACK_FLANGE_T = 2.0
+JACK_BOSS_R, JACK_BOSS_T = 10.0, 2.5   # local thickening under the plate for the nut
+JACK_KEEPOUT_R = 9.0       # free radius inside for nut + body (checked, not cut)
 
 # Legs
 LEG_GAP = 0.3              # cover <-> leg clearance
@@ -252,7 +255,10 @@ def build():
                  boxz(x - r_cb, x + r_cb, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.24, seat_z + 0.001),
                  cyl(x, y, seat_z - 0.24, seat_z + 0.001, HOLE_D / 2),
                  cyl(x, y, seat_z, COVER_TOP + 1, r_cb)]
-    cuts += [cyl(JACK_POS[0], JACK_POS[1], ceil_z - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2)]
+    jx, jy = JACK_POS
+    adds += [cyl(jx, jy, ceil_z - JACK_BOSS_T, ceil_z + 0.01, JACK_BOSS_R)]
+    cuts += [cyl(jx, jy, ceil_z - JACK_BOSS_T - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2),
+             cyl(jx, jy, COVER_TOP - JACK_FLANGE_T, COVER_TOP + 1.0, JACK_FLANGE_D / 2 + 0.25)]
     COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
