@@ -93,7 +93,7 @@ JACK_KEEPOUT_R = 9.0       # free radius inside for nut + body (checked, not cut
 LEG_GAP = 0.3              # cover <-> leg clearance
 Z_CUT = 12.0
 DOWELS = [(sx * 61.0, y) for sx in (1, -1) for y in (59.513, 75.513)]
-D_FRAME, D_LEG = 4.1, 4.4  # snug (glued pin) / slip
+D_FRAME, D_LEG = 4.4, 4.1  # frame slip / leg snug: pins glued into the LEGS (device ships without legs)
 DOWEL_DEPTH = 10.0
 DOWEL_CH = 0.6
 
