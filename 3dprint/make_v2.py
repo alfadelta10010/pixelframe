@@ -71,7 +71,7 @@ SIDE_BOSS = 4.0            # original half-round wall boss at (+-64, 0), kept un
 
 # Cover -> frame locating spigots on the S columns
 SPIGOT_OD, SPIGOT_H = 6.4, 1.5
-SOCKET_D, SOCKET_H = 6.8, 1.8
+SOCKET_D, SOCKET_H = 7.0, 1.8     # 0.6 over the spigot: no test print, so generous
 SOCKET_CH = 0.5
 
 # Cover height. Original: walls z 12..20, plate 20..22 (ceiling 20).
