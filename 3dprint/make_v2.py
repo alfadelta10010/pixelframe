@@ -76,6 +76,12 @@ PI_TOP_Z = 35.0 - (11.8 + 2.9)
 COVER_RAISE = 3.0          # extra cover height; ceiling = 20 + raise, back face = 22 + raise
 COVER_TOP = 22.0 + COVER_RAISE
 
+# Power: DC-022 panel-mount 5.5x2.1 barrel jack through the back plate, low centre.
+# Common DC-022 = M8 thread (Ø8 panel hole), nut inside. Hole = measured thread OD + 0.3.
+JACK_POS = (0.0, 57.0)
+JACK_HOLE_D = 8.3
+JACK_KEEPOUT_R = 7.0       # free radius inside for nut + body (checked, not cut)
+
 # Legs
 LEG_GAP = 0.3              # cover <-> leg clearance
 Z_CUT = 12.0
@@ -243,6 +249,7 @@ def build():
                  boxz(x - r_cb, x + r_cb, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.24, seat_z + 0.001),
                  cyl(x, y, seat_z - 0.24, seat_z + 0.001, HOLE_D / 2),
                  cyl(x, y, seat_z, COVER_TOP + 1, r_cb)]
+    cuts += [cyl(JACK_POS[0], JACK_POS[1], ceil_z - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2)]
     COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
