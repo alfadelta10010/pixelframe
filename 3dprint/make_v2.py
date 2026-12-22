@@ -80,15 +80,22 @@ COVER_TOP = 22.0 + COVER_RAISE
 # bonnet's own barrel jack (photo est. x -38..-20, y 17..31) so the wires are ~2 cm.
 # Plan: desolder the bonnet jack, wire its pads to the DC-022 lugs (a plug in the bonnet
 # jack would sit inside this keep-out). PLACEHOLDER until Q1..Q4 measured.
-# Jack = MX "Casio" round chassis socket 2.1x5.5 (mdrelectronics MX 1741): thread runs to the
-# front face, no front flange; fitted from INSIDE (rear shoulder against the boss), hex nut
-# screwed on from OUTSIDE. No dimensions published -> PLACEHOLDERS from the product photo
-# (thread ~Ø12). Do NOT print the cover until J1..J6 are measured (measure_guide_3).
+# Power jack on the back plate, beside the bonnet's own jack. Two supported parts:
+#  'dc022'  : DC-022 (user's drawings): thread Ø11.5-12, front flange Ø13.7-14 x 1.5-2.0, fitted
+#             from OUTSIDE, flange sits flush in a recess, nut inside on a boss. Fully defined.
+#  'mx1741' : MX "Casio" round chassis socket (mdrelectronics MX 1741, user owns it): thread runs
+#             to the front face, no flange; fitted from INSIDE (rear shoulder on the boss), nut
+#             screwed on from OUTSIDE, sunk in a round well so the jack face is flush with the back.
+#             No published dimensions -> MX_* are PLACEHOLDERS until J1..J6 (measure_guide_3).
+JACK_TYPE = 'dc022'
 JACK_POS = (-46.0, 24.0)
-JACK_HOLE_D = 12.3         # = J1 thread OD + 0.3
-JACK_FLANGE_D = 0.0        # 0 = no outside recess (this jack has no front flange)
-JACK_FLANGE_T = 0.0
-JACK_BOSS_R, JACK_BOSS_T = 10.0, 2.5   # wall at jack = plate 2 + boss 2.5 = 4.5 (must be < J2 - J4)
+# dc022
+DC_HOLE_D, DC_FLANGE_D, DC_FLANGE_T, DC_BOSS_T = 12.3, 14.0, 1.8, 2.5
+# mx1741 (PLACEHOLDERS, photo estimate)
+MX_THREAD_D = 12.0         # J1
+MX_THREAD_L = 9.0          # J2 front face -> rear shoulder
+MX_NUT_AF, MX_NUT_T = 14.0, 2.5   # J3, J4
+MX_WALL = 3.0              # plastic the jack clamps through (shoulder inside, nut outside)
 JACK_KEEPOUT_R = 9.0       # free radius inside for nut + body (checked, not cut)
 
 # Legs
@@ -259,10 +266,24 @@ def build():
                  cyl(x, y, seat_z - 0.24, seat_z + 0.001, HOLE_D / 2),
                  cyl(x, y, seat_z, COVER_TOP + 1, r_cb)]
     jx, jy = JACK_POS
-    adds += [cyl(jx, jy, ceil_z - JACK_BOSS_T, ceil_z + 0.01, JACK_BOSS_R)]
-    cuts += [cyl(jx, jy, ceil_z - JACK_BOSS_T - 1.0, COVER_TOP + 1.0, JACK_HOLE_D / 2)]
-    if JACK_FLANGE_D > 0:
-        cuts += [cyl(jx, jy, COVER_TOP - JACK_FLANGE_T, COVER_TOP + 1.0, JACK_FLANGE_D / 2 + 0.25)]
+    if JACK_TYPE == 'dc022':
+        adds += [cyl(jx, jy, ceil_z - DC_BOSS_T, ceil_z + 0.01, 10.0)]
+        cuts += [cyl(jx, jy, ceil_z - DC_BOSS_T - 1.0, COVER_TOP + 1.0, DC_HOLE_D / 2),
+                 cyl(jx, jy, COVER_TOP - DC_FLANGE_T, COVER_TOP + 1.0, DC_FLANGE_D / 2 + 0.25)]
+        report['jack'] = 0.0
+    else:
+        well_d = MX_NUT_AF / np.cos(np.pi / 6) + 4.0      # nut corners + finger/pliers room
+        well_h = max(0.0, MX_THREAD_L - MX_WALL)           # jack front ends flush with the back face
+        total = well_h + MX_WALL                           # plastic thickness at the jack
+        boss_t = max(0.0, total - (COVER_TOP - ceil_z))
+        boss_r = max(10.0, well_d / 2 + 3.0)
+        adds += [cyl(jx, jy, ceil_z - boss_t, ceil_z + 0.01, boss_r)]
+        cuts += [cyl(jx, jy, ceil_z - boss_t - 1.0, COVER_TOP + 1.0, (MX_THREAD_D + 0.3) / 2),
+                 cyl(jx, jy, COVER_TOP - well_h, COVER_TOP + 1.0, well_d / 2)]
+        report['jack'] = 1.0
+        report['MX well dia'] = well_d
+        report['MX well depth'] = well_h
+        report['MX shoulder face z (inside)'] = COVER_TOP - total
     COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance. Legs slide onto the pins along -z, so the slot must be a
