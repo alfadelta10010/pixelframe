@@ -49,7 +49,7 @@ PANEL_ENGAGE = 5.2         # M3x10 -> ledge 4.8 (designer's original value), tip
 # Screws
 COVER_SCREW_L = 25.0       # M3x25 pan head (length under head)
 COVER_HEAD_D = 6.5
-COVER_HEAD_H = 2.4         # ASSUMED (ISO pan head max); only used for the recess report
+COVER_HEAD_H = 2.3         # measured; only used for the recess report
 PANEL_SCREW_L = 10.0       # M3x10 flat head
 PANEL_HEAD_D = 5.3
 
@@ -65,6 +65,12 @@ C_BOSS_R = 4.5
 SPIGOT_OD, SPIGOT_H = 6.4, 1.5
 SOCKET_D, SOCKET_H = 6.8, 1.8
 SOCKET_CH = 0.5
+
+# Cover height. Original: walls z 12..20, plate 20..22 (ceiling 20).
+# Pi IDC plug top = 35 mm above LED face = z 23.2 (LED face at -11.8) -> raise cover.
+PI_TOP_Z = 35.0 - 11.8
+COVER_RAISE = 5.0          # extra cover height; ceiling = 20 + raise, back face = 22 + raise
+COVER_TOP = 22.0 + COVER_RAISE
 
 # Legs
 LEG_GAP = 0.3              # cover <-> leg clearance
@@ -133,8 +139,17 @@ def extrude_yz(poly, x0, x1):
 def build():
     src = trimesh.load(os.path.join(HERE, 'rahmenwaveshare64x64-original.stl'))
     cov_src = trimesh.load(os.path.join(HERE, 'deckelwaveshare64x64.stl'))
-    ORG = to_mf(src)
-    COV = to_mf(cov_src)
+    # raise the cover: stretch everything above mid-wall (walls are vertical there)
+    v = cov_src.vertices.copy()
+    v[v[:, 2] > 16.0, 2] += COVER_RAISE
+    cov_src.vertices = v
+    # make both parts symmetric from their LEFT halves: drops the right micro-USB pad,
+    # the right cable slot (frame + cover) and the flat-cut right leg front
+    def mirror_left(m):
+        half = m ^ boxz(-BIG, 0.0, -BIG, BIG, -BIG, BIG)
+        return half + half.mirror([1.0, 0.0, 0.0])
+    ORG = mirror_left(to_mf(src))
+    COV = mirror_left(to_mf(cov_src))
 
     assert max(COVER_ENGAGE, PANEL_ENGAGE) <= INSERT_DEPTH - 0.4, 'screw would bottom in insert'
     ledge_t = INSERT_TOP_Z + PANEL_SCREW_L - PANEL_ENGAGE   # C boss top (panel screw head seat)
@@ -142,7 +157,9 @@ def build():
     report = {'cover engagement': COVER_ENGAGE, 'panel engagement': PANEL_ENGAGE,
               'C ledge top z': ledge_t, 'cover seat z': seat_z,
               'cover head top z': seat_z + COVER_HEAD_H,
-              'cover head recess below surface': 22.0 - (seat_z + COVER_HEAD_H)}
+              'cover head recess below surface': COVER_TOP - (seat_z + COVER_HEAD_H),
+              'cover ceiling z': 20.0 + COVER_RAISE,
+              'Pi clearance under ceiling': 20.0 + COVER_RAISE - PI_TOP_Z}
 
     # ---- split original into frame body and legs (drill-first-cut-second for dowels)
     for x, y in DOWELS:
@@ -158,8 +175,6 @@ def build():
     fills = []
     fills += [cyl(0, sy * 57.0, 0, Z_CUT, 3.1) for sy in (1, -1)]                 # old centre screw + counterbore
     fills += [cyl(x, y, 0, Z_CUT, 2.25) for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]]  # old cover holes
-    fills += [cyl(56, y, 0, 5.2, 0.95) for y in (32.5, 42.5)]                    # old right pad holes
-    fills += [boxz(63.9, 66.0, 28.3, 46.7, 2.0, Z_CUT)]                          # old right cable slot
     frame = frame + union(fills)
 
     # ---- FRAME: S columns (cover screw passes through) + C bosses (panel screw)
@@ -181,8 +196,7 @@ def build():
     frame = frame ^ boxz(-BIG, BIG, -BIG, BIG, -50, Z_CUT)        # keep everything below the seam
 
     # ---- COVER: fill old features
-    cfills = [cyl(x, y, 12.0, 22.0, 3.15) for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]]
-    cfills += [boxz(64.0, 66.0, 28.0, 46.6, 12.0, 20.0)]            # old right slot in cover wall
+    cfills = [cyl(x, y, 12.0, COVER_TOP, 3.15) for x, y in [(60, -60), (-60, -60), (52, 60), (-52, 60)]]
     COV = COV + union(cfills)
 
     # ---- COVER: S columns, counterbores (with bridging layers), spigots
@@ -190,17 +204,17 @@ def build():
     for x, y in S_POS:
         sy = np.sign(y)
         wall_y = sy * 64.5
-        web = boxz(x - S_BOSS_R + 1, x + S_BOSS_R - 1, min(y, wall_y), max(y, wall_y), 12.0, 22.0)
+        web = boxz(x - S_BOSS_R + 1, x + S_BOSS_R - 1, min(y, wall_y), max(y, wall_y), 12.0, COVER_TOP)
         # spigot with a 0.4 mm lead-in chamfer at its tip
         spig = cyl(x, y, 12.0 - SPIGOT_H + 0.4, 12.01, SPIGOT_OD / 2) + \
             cyl(x, y, 12.0 - SPIGOT_H, 12.0 - SPIGOT_H + 0.4, SPIGOT_OD / 2 - 0.4, SPIGOT_OD / 2)
-        adds += [cyl(x, y, 12.0, 22.0, S_BOSS_R), web, spig]
+        adds += [cyl(x, y, 12.0, COVER_TOP, S_BOSS_R), web, spig]
         r_cb = CB_COVER_D / 2
         cuts += [cyl(x, y, 12.0 - SPIGOT_H - 1, seat_z - 0.48 + 0.001, HOLE_D / 2),
                  boxz(x - HOLE_D / 2, x + HOLE_D / 2, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.48, seat_z - 0.24 + 0.001),
                  boxz(x - r_cb, x + r_cb, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.24, seat_z + 0.001),
                  cyl(x, y, seat_z - 0.24, seat_z + 0.001, HOLE_D / 2),
-                 cyl(x, y, seat_z, 23.0, r_cb)]
+                 cyl(x, y, seat_z, COVER_TOP + 1, r_cb)]
     COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
@@ -210,6 +224,8 @@ def build():
         prof = Polygon(prof.exterior) if prof.geom_type == 'Polygon' else prof.convex_hull
         prof = prof.buffer(LEG_GAP, join_style=2)
         x0, x1 = (56.0 - LEG_GAP, 70.0) if sx > 0 else (-70.0, -56.0 + LEG_GAP)
+        # fill the old notch first so the gap is exactly LEG_GAP at every height
+        COV = COV + boxz(min(x0, sx * 66.0), max(x1 * 0 + sx * 66.0, x0), 38.0, 66.0, 12.0, COVER_TOP)
         COV = COV - extrude_yz(prof, x0, x1)
 
     return frame, legs, COV, report
