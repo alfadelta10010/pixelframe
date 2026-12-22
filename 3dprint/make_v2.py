@@ -80,11 +80,12 @@ COVER_TOP = 22.0 + COVER_RAISE
 # bonnet's own barrel jack (photo est. x -38..-20, y 17..31) so the wires are ~2 cm.
 # Plan: desolder the bonnet jack, wire its pads to the DC-022 lugs (a plug in the bonnet
 # jack would sit inside this keep-out). PLACEHOLDER until Q1..Q4 measured.
-# User's DC-022 drawing: thread ~Ø12 (nut bore Ø11 -> M12x1), flange Ø13.7 x 2.0, 18.2 long.
+# User's two DC-022 listings: thread Ø12 / Ø11.5, flange Ø13.7x2.0 / Ø14x1.5, 16.3 below flange.
+# Sized to fit both; if the real thread measures 11.5, JACK_HOLE_D = 11.8 gives a snugger hole.
 JACK_POS = (-46.0, 24.0)
-JACK_HOLE_D = 12.3         # thread OD + 0.3  (if J1 measures 11 -> 11.3)
-JACK_FLANGE_D = 13.7       # flange sits in a flush recess in the back face
-JACK_FLANGE_T = 2.0
+JACK_HOLE_D = 12.3
+JACK_FLANGE_D = 14.0       # recess = this + 0.5; flange sits flush (+-0.3) in the back face
+JACK_FLANGE_T = 1.8        # recess depth
 JACK_BOSS_R, JACK_BOSS_T = 10.0, 2.5   # local thickening under the plate for the nut
 JACK_KEEPOUT_R = 9.0       # free radius inside for nut + body (checked, not cut)
 
