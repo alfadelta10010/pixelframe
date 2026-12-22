@@ -29,22 +29,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'v2')
 
 # ---------------------------------------------------------------- parameters
-# Panel inserts (frame coords, after the 90 deg rotation). MEASURED: C_X from M1.
-C_X = 113.235 / 2          # M1 A-B c-c / 2 (measured)
-S_POS = [(sx * 44.5, sy * 57.0) for sx in (1, -1) for sy in (1, -1)]  # PLACEHOLDER until M2..M5
-INSERT_TOP_Z = 0.0         # 0 = insert flush with panel back; -r if recessed by r  (PLACEHOLDER)
-INSERT_DEPTH = 7.0         # usable thread depth in insert                         (PLACEHOLDER)
-THREAD_MARGIN = 0.5        # keep screw tip this far above insert bottom
-ENGAGE_MAX = 6.0           # no point engaging more than this
+# Panel inserts, frame coords after the 90 deg rotation. MEASURED by caliper (gap/span avg).
+# Panel fitted with the Pi at the FOOT end (y+), i.e. as in position-of-pi-in-display.jpeg
+# with the photo's top edge toward the foot. Guide letters -> frame position:
+#   A (-C_X, 0)   B (+C_X, 0)
+#   D (-Sx, +Sy)  F (+Sx, +Sy)   foot side
+#   C (-Sx, -Sy)  E (+Sx, -Sy)   top side
+C_X = 113.23 / 2           # M1 A-B
+S_X = 87.69 / 2            # M2/M3 C-E, D-F
+S_Y = 113.33 / 2           # M4/M5 C-D, E-F
+PAT_DX, PAT_DY = 0.0, 0.0  # insert pattern centre vs pocket centre (unverified edge readings)
+S_POS = [(sx * S_X + PAT_DX, sy * S_Y + PAT_DY) for sx in (1, -1) for sy in (1, -1)]
+C_POS = [(sx * C_X + PAT_DX, PAT_DY) for sx in (1, -1)]
+INSERT_TOP_Z = 0.0         # insert boss top = panel back plane (depth was measured from there)
+INSERT_DEPTH = 6.0         # usable thread depth, blind (M3x25 bottomed with 19 protruding)
+COVER_ENGAGE = 5.5         # M3x25 thread in insert -> tip 0.5 above the bottom
+PANEL_ENGAGE = 5.2         # M3x10 -> ledge 4.8 (designer's original value), tip 0.8 above bottom
 
 # Screws
 COVER_SCREW_L = 25.0       # M3x25 pan head (length under head)
 COVER_HEAD_D = 6.5
-COVER_HEAD_H = 2.2         # assumed; only used for the recess report
+COVER_HEAD_H = 2.4         # ASSUMED (ISO pan head max); only used for the recess report
 PANEL_SCREW_L = 10.0       # M3x10 flat head
 PANEL_HEAD_D = 5.3
 
-HOLE_D = 3.4               # M3 clearance
+HOLE_D = 3.6               # M3 clearance (printed holes shrink; absorbs small pattern error)
 CB_COVER_D = COVER_HEAD_D + 0.7
 CB_PANEL_D = PANEL_HEAD_D + 0.7
 
@@ -96,10 +105,6 @@ def union(parts):
     return out
 
 
-def engage():
-    return min(INSERT_DEPTH - THREAD_MARGIN, ENGAGE_MAX)
-
-
 def yz_profile(mesh, x):
     """Leg side profile in (y, z) at plane x."""
     s = mesh.section(plane_origin=[x, 0, 0], plane_normal=[1, 0, 0])
@@ -131,10 +136,11 @@ def build():
     ORG = to_mf(src)
     COV = to_mf(cov_src)
 
-    e = engage()
-    ledge_t = INSERT_TOP_Z + PANEL_SCREW_L - e          # C boss top (panel screw head seat)
-    seat_z = INSERT_TOP_Z + COVER_SCREW_L - e           # cover screw head seat
-    report = {'engagement': e, 'C ledge top z': ledge_t, 'cover seat z': seat_z,
+    assert max(COVER_ENGAGE, PANEL_ENGAGE) <= INSERT_DEPTH - 0.4, 'screw would bottom in insert'
+    ledge_t = INSERT_TOP_Z + PANEL_SCREW_L - PANEL_ENGAGE   # C boss top (panel screw head seat)
+    seat_z = INSERT_TOP_Z + COVER_SCREW_L - COVER_ENGAGE    # cover screw head seat
+    report = {'cover engagement': COVER_ENGAGE, 'panel engagement': PANEL_ENGAGE,
+              'C ledge top z': ledge_t, 'cover seat z': seat_z,
               'cover head top z': seat_z + COVER_HEAD_H,
               'cover head recess below surface': 22.0 - (seat_z + COVER_HEAD_H)}
 
@@ -165,12 +171,12 @@ def build():
         cuts += [cyl(x, y, -1, Z_CUT + 1, HOLE_D / 2),
                  cyl(x, y, Z_CUT - SOCKET_H, Z_CUT + 0.01, SOCKET_D / 2),
                  cyl(x, y, Z_CUT - SOCKET_CH, Z_CUT + 0.01, SOCKET_D / 2, SOCKET_D / 2 + SOCKET_CH)]
-    for sx in (1, -1):
-        x = sx * C_X
-        web = boxz(min(x, sx * 64.5), max(x, sx * 64.5), -C_BOSS_R + 0.5, C_BOSS_R - 0.5, 0, ledge_t)
-        adds += [cyl(x, 0, 0, ledge_t, C_BOSS_R), web]
-        cuts += [cyl(x, 0, -1, ledge_t + 0.01, HOLE_D / 2),
-                 cyl(x, 0, ledge_t, Z_CUT + 1, CB_PANEL_D / 2)]
+    for x, y in C_POS:
+        sx = np.sign(x)
+        web = boxz(min(x, sx * 64.5), max(x, sx * 64.5), y - C_BOSS_R + 0.5, y + C_BOSS_R - 0.5, 0, ledge_t)
+        adds += [cyl(x, y, 0, ledge_t, C_BOSS_R), web]
+        cuts += [cyl(x, y, -1, ledge_t + 0.01, HOLE_D / 2),
+                 cyl(x, y, ledge_t, Z_CUT + 1, CB_PANEL_D / 2)]
     frame = (frame + union(adds)) - union(cuts)
     frame = frame ^ boxz(-BIG, BIG, -BIG, BIG, -50, Z_CUT)        # keep everything below the seam
 
