@@ -298,6 +298,12 @@ def main():
         print('leg', side, leg.is_watertight, round(leg.volume, 1))
         leg.apply_translation([0, 0, -leg.bounds[0, 2]])
         leg.export(os.path.join(OUT, f'leg_{side}_v2.stl'))
+    # fit test: 5.5 mm slice of the frame (pocket rim + the 6 screw bosses), foot cut off.
+    # Lay panel LED-down, drop this over its back, all 6 M3 screws must start by hand.
+    ring = to_tm(frame ^ boxz(-BIG, BIG, -BIG, 66.0, -4.0, 1.5))
+    ring.apply_translation([0, 0, -ring.bounds[0, 2]])
+    ring.export(os.path.join(OUT, 'test_fit_ring.stl'))
+    print('test ring', ring.is_watertight, round(ring.volume, 1), ring.bounds.round(1).tolist())
     # assembly-coordinate copies for checking only (NOT for printing)
     chk = os.path.join(OUT, 'check_only_not_for_print')
     os.makedirs(chk, exist_ok=True)
