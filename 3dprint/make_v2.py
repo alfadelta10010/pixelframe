@@ -76,9 +76,12 @@ PI_TOP_Z = 35.0 - (11.8 + 2.9)
 COVER_RAISE = 3.0          # extra cover height; ceiling = 20 + raise, back face = 22 + raise
 COVER_TOP = 22.0 + COVER_RAISE
 
-# Power: DC-022 panel-mount 5.5x2.1 barrel jack through the back plate, low centre.
+# Power: DC-022 panel-mount 5.5x2.1 barrel jack through the back plate, right beside the
+# bonnet's own barrel jack (photo est. x -38..-20, y 17..31) so the wires are ~2 cm.
+# Plan: desolder the bonnet jack, wire its pads to the DC-022 lugs (a plug in the bonnet
+# jack would sit inside this keep-out). PLACEHOLDER until Q1..Q4 measured.
 # Common DC-022 = M8 thread (Ø8 panel hole), nut inside. Hole = measured thread OD + 0.3.
-JACK_POS = (0.0, 57.0)
+JACK_POS = (-46.0, 24.0)
 JACK_HOLE_D = 8.3
 JACK_KEEPOUT_R = 7.0       # free radius inside for nut + body (checked, not cut)
 
