@@ -193,9 +193,7 @@ def build():
                  boxz(x - r_cb, x + r_cb, y - HOLE_D / 2, y + HOLE_D / 2, seat_z - 0.24, seat_z + 0.001),
                  cyl(x, y, seat_z - 0.24, seat_z + 0.001, HOLE_D / 2),
                  cyl(x, y, seat_z, 23.0, r_cb)]
-    cut_slot = union([c for c in cuts])
-    # slot boxes must stay inside the counterbore footprint
-    COV = (COV + union(adds)) - cut_slot
+    COV = (COV + union(adds)) - union(cuts)
 
     # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
     legs_tm = to_tm(legs)
