@@ -200,7 +200,9 @@ def build():
     # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
     legs_tm = to_tm(legs)
     for sx in (1, -1):
-        prof = yz_profile(legs_tm, sx * 61.0).buffer(LEG_GAP, join_style=2)
+        prof = yz_profile(legs_tm, sx * 57.0)          # x=57: clear of the dowel holes
+        prof = Polygon(prof.exterior) if prof.geom_type == 'Polygon' else prof.convex_hull
+        prof = prof.buffer(LEG_GAP, join_style=2)
         x0, x1 = (56.0 - LEG_GAP, 70.0) if sx > 0 else (-70.0, -56.0 + LEG_GAP)
         COV = COV - extrude_yz(prof, x0, x1)
 
