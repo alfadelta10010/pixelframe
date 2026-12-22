@@ -4,11 +4,11 @@ Inputs (same folder): rahmenwaveshare64x64-original.stl (frame + legs, designer'
 assembly coordinates) and deckelwaveshare64x64.stl (back cover, same coordinates).
 
 Coordinates used throughout ("org" frame):
-  z = -11 .. 0   front bezel pocket (panel LEDs face -z)
+  z = -11 .. 0   front bezel pocket; panel plastic 11.8 + LED PCB 2.9 -> LED face z -14.7
   z =   0        panel back / ledge underside  (= brass insert top if flush)
   z =   0 .. 12  frame ledge + walls
   z =  12        frame top = cover seat = leg joint plane
-  z =  12 .. 22  cover (walls to 20, plate 20..22)
+  z =  12 .. 22  original cover (walls to 20, plate 20..22); v2 raised by COVER_RAISE
   y+             foot edge (bottom of the stand when standing)
 
 Panel is ROTATED 90 deg versus the original design:
@@ -67,9 +67,10 @@ SOCKET_D, SOCKET_H = 6.8, 1.8
 SOCKET_CH = 0.5
 
 # Cover height. Original: walls z 12..20, plate 20..22 (ceiling 20).
-# Pi IDC plug top = 35 mm above LED face = z 23.2 (LED face at -11.8) -> raise cover.
-PI_TOP_Z = 35.0 - 11.8
-COVER_RAISE = 5.0          # extra cover height; ceiling = 20 + raise, back face = 22 + raise
+# Panel: plastic frame 11.8 + LED PCB 2.9 -> LED face at z -14.7 (LED PCB juts out of the bezel).
+# Pi IDC plug top = 35 mm above LED face = z 20.3 -> touches the original ceiling -> raise cover.
+PI_TOP_Z = 35.0 - (11.8 + 2.9)
+COVER_RAISE = 3.0          # extra cover height; ceiling = 20 + raise, back face = 22 + raise
 COVER_TOP = 22.0 + COVER_RAISE
 
 # Legs
@@ -225,7 +226,8 @@ def build():
         prof = prof.buffer(LEG_GAP, join_style=2)
         x0, x1 = (56.0 - LEG_GAP, 70.0) if sx > 0 else (-70.0, -56.0 + LEG_GAP)
         # fill the old notch first so the gap is exactly LEG_GAP at every height
-        COV = COV + boxz(min(x0, sx * 66.0), max(x1 * 0 + sx * 66.0, x0), 38.0, 66.0, 12.0, COVER_TOP)
+        fx0, fx1 = (56.0 - LEG_GAP, 66.0) if sx > 0 else (-66.0, -56.0 + LEG_GAP)
+        COV = COV + boxz(fx0, fx1, 38.0, 66.0, 12.0, COVER_TOP)
         COV = COV - extrude_yz(prof, x0, x1)
 
     return frame, legs, COV, report
