@@ -262,17 +262,23 @@ def build():
              cyl(jx, jy, COVER_TOP - JACK_FLANGE_T, COVER_TOP + 1.0, JACK_FLANGE_D / 2 + 0.25)]
     COV = (COV + union(adds)) - union(cuts)
 
-    # ---- COVER: leg clearance (extrude each leg's side profile, grown by LEG_GAP)
+    # ---- COVER: leg clearance. Legs slide onto the pins along -z, so the slot must be a
+    #      VERTICAL prism of everything the leg occupies over the cover height (its rounded
+    #      front is widest at the base), grown by LEG_GAP. Gap = LEG_GAP at the seam, wider
+    #      higher up where the leg front curves away.
     legs_tm = to_tm(legs)
+    foot = []
+    for z in np.arange(Z_CUT + 0.05, COVER_TOP + 0.6, 0.25):
+        sct = legs_tm.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
+        if sct is None:
+            continue
+        foot += [Polygon(e[:, :2]).buffer(0) for e in sct.discrete if len(e) > 2]
+    foot = unary_union([Polygon(g.exterior) for g in foot])      # drop dowel-hole rings
+    slot = foot.buffer(LEG_GAP, join_style=2)
     for sx in (1, -1):
-        prof = yz_profile(legs_tm, sx * 57.0)          # x=57: clear of the dowel holes
-        prof = Polygon(prof.exterior) if prof.geom_type == 'Polygon' else prof.convex_hull
-        prof = prof.buffer(LEG_GAP, join_style=2)
-        x0, x1 = (56.0 - LEG_GAP, 70.0) if sx > 0 else (-70.0, -56.0 + LEG_GAP)
-        # fill the old notch first so the gap is exactly LEG_GAP at every height
         fx0, fx1 = (56.0 - LEG_GAP, 66.0) if sx > 0 else (-66.0, -56.0 + LEG_GAP)
-        COV = COV + boxz(fx0, fx1, 38.0, 66.0, 12.0, COVER_TOP)
-        COV = COV - extrude_yz(prof, x0, x1)
+        COV = COV + boxz(fx0, fx1, 38.0, 66.0, 12.0, COVER_TOP)   # fill the old notch first
+    COV = COV - extrude_xy(slot, 11.0, COVER_TOP + 1.0)
 
     return frame, legs, COV, report
 
