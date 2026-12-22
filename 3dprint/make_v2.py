@@ -115,7 +115,7 @@ MX_FLUSH = 0.2             # jack face this far below the back face
 JACK_KEEPOUT_R = 8.5       # free radius inside for the jack body + tabs (checked, not cut)
 
 # Legs
-LEG_GAP = 0.3              # cover <-> leg clearance
+LEG_GAP = 0.4              # cover <-> leg clearance (friend slides legs on with no tools; elephant foot)
 Z_CUT = 12.0
 DOWELS = [(sx * 61.0, y) for sx in (1, -1) for y in (59.513, 75.513)]
 D_FRAME, D_LEG = 4.4, 4.1  # frame slip / leg snug: pins glued into the LEGS (device ships without legs)
