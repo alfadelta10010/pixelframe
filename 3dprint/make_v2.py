@@ -16,6 +16,7 @@ Panel is ROTATED 90 deg versus the original design:
   S inserts (side four, guide letters C..F)  -> S_POS:      cover -> frame -> panel, M3x25 pan head
 
 Outputs go to ./v2/ in print orientation.
+Run: .venv/bin/python make_v2.py   (project venv; checks in tools/)
 Needs: pip install trimesh manifold3d shapely numpy scipy networkx rtree
 """
 import os
