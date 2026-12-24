@@ -127,6 +127,7 @@ DOWEL_CH = 0.6
 # 99 mm (far fewer layers -> cheaper). Pin holes then lie horizontal -> teardrop, a bit larger
 # (pins are epoxied in, so the extra room is glue gap).
 LEG_FLAT_D = 4.2
+PIN_FLAT = 3.2             # printed pin thickness across its flats (pins print lying down)
 
 SEG = 64
 BIG = 400.0
@@ -452,10 +453,17 @@ def main():
     print('leg print file', flat.is_watertight, round(flat.volume, 1), 'size', np.ptp(flat.bounds, axis=0).round(1).tolist(),
           'bed contact', round(bed, 0), 'mm2')
     flat.export(os.path.join(OUT, 'leg_v2_print_x2.stl'))
-    # dowel pins: separate parts, Ø4 x 19, 0.5 chamfers, printed upright (as in phase 1). 4 + 2 spare.
+    # dowel pins: separate parts, Ø4 x 19, 0.5 chamfers. 4 + 2 spare. Printed LYING DOWN so the
+    # layers run along the pin (upright, every layer line crosses the joint plane, where the pin
+    # is sheared). Flats top and bottom (3.2 thick) so it sits on the bed and needs no support;
+    # the round sides still fit the holes, epoxy fills the flats.
     pin = cyl(0, 0, 0, 0.5, 1.5, 2.0) + cyl(0, 0, 0.5, 18.5, 2.0) + cyl(0, 0, 18.5, 19.0, 2.0, 1.5)
-    pins = union([pin.translate([8.0 * (i % 3), 8.0 * (i // 3), 0]) for i in range(6)])
-    to_tm(pins).export(os.path.join(OUT, 'dowel_pins_x6.stl'))
+    pin = pin.rotate([0.0, 90.0, 0.0]) ^ boxz(-BIG, BIG, -BIG, BIG, -PIN_FLAT / 2, PIN_FLAT / 2)
+    pins = union([pin.translate([0.0, 7.0 * i, PIN_FLAT / 2]) for i in range(6)])
+    pt = to_tm(pins)
+    print('pins print file', pt.is_watertight, 'bodies', len(pt.split(only_watertight=False)),
+          'size', np.ptp(pt.bounds, axis=0).round(2).tolist())
+    pt.export(os.path.join(OUT, 'dowel_pins_x6_flat.stl'))
     export_tests(frame, legs, cover)
     # assembly-coordinate copies for checking only (NOT for printing)
     chk = os.path.join(OUT, 'check_only_not_for_print')
