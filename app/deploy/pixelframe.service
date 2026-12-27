@@ -8,6 +8,9 @@ StartLimitIntervalSec=0
 Type=notify
 # Starts as root for the panel hardware, then switches itself to user spotify.
 ExecStart=/usr/local/bin/pixelframe run
+# Draw ahead of ordinary jobs, or the record slows down whenever something else runs.
+CPUSchedulingPolicy=rr
+CPUSchedulingPriority=1
 Restart=always
 RestartSec=5
 WatchdogSec=30
