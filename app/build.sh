@@ -34,7 +34,7 @@ lib() {
 	(cd "$T/matrix/lib" && ls *.cc *.c rp1/*.cc rp1/*.c) | xargs -P4 -I{} sh -ec '
 		out="$2/lib/obj/$(echo "$1" | tr / _).o"
 		case $1 in
-		*.cc) "$3" c++ $4 -std=c++17 -fno-exceptions -c "$2/matrix/lib/$1" -o "$out" ;;
+		*.cc) "$3" c++ $4 -std=c++17 -fno-exceptions -Wno-format -c "$2/matrix/lib/$1" -o "$out" ;;
 		*)    "$3" cc $4 -c "$2/matrix/lib/$1" -o "$out" ;;
 		esac' _ {} "$T" "$T/$ZIG/zig" "$flags"
 	"$T/$ZIG/zig" ar rcs "$T/lib/librgbmatrix.a" "$T"/lib/obj/*.o
