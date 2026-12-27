@@ -5,3 +5,9 @@ __pycache__/
 *.pyc
 .venv/
 /env
+
+# Photos and private notes stay on this computer
+*.jpg
+*.jpeg
+/3dprint/measure_guide_*.png
+/PIXELFRAME.md
