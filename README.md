@@ -36,8 +36,14 @@ The Spotify app (developer dashboard) must list this redirect URI exactly: `http
 | Grey ring | Nothing playing |
 | Blue ring | No contact with Spotify for 90 seconds |
 | Amber ring | Spotify login needed: run `pixelframe auth` |
+| QR code | The Wi-Fi has a login page: scan to join the network `pixelframe`, then log in on the phone |
 
 `sudo pixelframe pattern` shows a wiring test: red, green / blue, grey, white border. `sudo pixelframe demo` spins a sample record without Spotify. Stop the service first.
 
 The bonnet has GPIO4 and GPIO18 joined by a soldered wire, so the Pi's hardware times each line; without it, lines flash at random. Refresh is held at 65 Hz because the Pi cannot keep a steady rate near its limit, which shows as brightness dips. On a bonnet without the wire, pass `-mapping adafruit-hat`.
+
+For Wi-Fi with a login page, also run `sudo systemctl enable --now pixelframe-portal`. The phone's traffic goes out through the Pi, so logging in on the phone logs in the Pi. If the page does not pop up, open any `http://` address.
+
+`deploy/tune.sh` turns off system jobs that slow the Pi down; run it once as root and reboot.
+
 Logs: `journalctl -u pixelframe`. All settings: `pixelframe -h`.
