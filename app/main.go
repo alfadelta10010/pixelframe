@@ -7,6 +7,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"log"
 	"net"
 	"os"
@@ -23,6 +26,7 @@ const usage = `usage: pixelframe [flags] <command>
   run       show what is playing (needs root for the panel)
   pattern   show a wiring test: red, green / blue, grey, white border (needs root)
   auth      log in to Spotify; run as the service user, not root
+  preview   write sample frames as PNG files into the current directory
 
 flags:
 `
@@ -65,6 +69,8 @@ func main() {
 		err = pattern(ctx, o)
 	case "auth":
 		err = auth(ctx, o)
+	case "preview":
+		err = preview()
 	default:
 		flag.Usage()
 		os.Exit(2)
@@ -178,4 +184,45 @@ func notify(msg string) {
 	}
 	defer c.Close()
 	c.Write([]byte(msg))
+}
+
+func preview() error {
+	art := image.NewRGBA(image.Rect(0, 0, 300, 300))
+	quad := [4]color.RGBA{{238, 70, 60, 255}, {245, 180, 40, 255}, {35, 150, 235, 255}, {65, 185, 95, 255}}
+	for y := range 300 {
+		for x := range 300 {
+			art.SetRGBA(x, y, quad[y/150*2+x/150])
+		}
+	}
+	r, a, f := newRenderer(), scaleArt(art), new(Frame)
+	for _, deg := range []float64{0, 45, 90, 135} {
+		r.record(f, a, deg)
+		if err := writePNG(fmt.Sprintf("record-%03.0f.png", deg), f); err != nil {
+			return err
+		}
+	}
+	for name, m := range map[string]Mode{"idle": Idle, "offline": Offline, "login": NeedLogin} {
+		r.ring(f, ringColour[m])
+		if err := writePNG(name+".png", f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writePNG(name string, f *Frame) error {
+	img := image.NewRGBA(image.Rect(0, 0, panel, panel))
+	for i := range panel * panel {
+		copy(img.Pix[i*4:], f[i*3:i*3+3])
+		img.Pix[i*4+3] = 255
+	}
+	out, err := os.Create(name)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(out, img); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
