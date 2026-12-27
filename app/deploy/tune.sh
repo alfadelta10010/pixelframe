@@ -37,3 +37,5 @@ systemctl disable getty@tty1.service keyboard-setup.service console-setup.servic
 
 # Log and disk cleanup run from systemd timers instead.
 systemctl disable cron.service
+
+systemctl disable udisks2.service
