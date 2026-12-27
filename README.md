@@ -15,7 +15,7 @@ the Adafruit RGB Matrix Bonnet. The record stops at its current angle when playb
 cd app
 go test ./...
 ./build.sh             # first run downloads the pinned compiler and matrix library into app/.tools
-./deploy.sh            # copies to spotify@pixelframe.local and installs; asks for the sudo password
+./deploy.sh            # copies to spotify@pixelframe (over Tailscale) and installs; asks for the sudo password
 ```
 
 Then on the Pi, once:
