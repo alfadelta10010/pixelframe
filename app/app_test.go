@@ -1,10 +1,20 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func quadArt() *Art {
@@ -74,6 +84,121 @@ func TestPickCover(t *testing.T) {
 		if got := pickCover(in); got != want {
 			t.Errorf("%v: got %q", in, got)
 		}
+	}
+}
+
+// fake is a small Spotify with switchable behaviour.
+type fake struct {
+	*httptest.Server
+	status  atomic.Int32
+	expired atomic.Bool
+	grant   atomic.Bool
+	tokens  atomic.Int32
+	covers  atomic.Int32
+}
+
+func newFake(t *testing.T) (*fake, *Spotify) {
+	f := &fake{}
+	f.status.Store(200)
+	var cover bytes.Buffer
+	jpeg.Encode(&cover, image.NewGray(image.Rect(0, 0, 300, 300)), nil)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/token", func(w http.ResponseWriter, r *http.Request) {
+		f.tokens.Add(1)
+		if u, p, _ := r.BasicAuth(); u != "id" || p != "secret" {
+			w.WriteHeader(401)
+			return
+		}
+		if f.grant.Load() {
+			w.WriteHeader(400)
+			io.WriteString(w, `{"error":"invalid_grant"}`)
+			return
+		}
+		f.expired.Store(false)
+		io.WriteString(w, `{"access_token":"a","expires_in":3600,"refresh_token":"r2"}`)
+	})
+	mux.HandleFunc("/v1/me/player/currently-playing", func(w http.ResponseWriter, r *http.Request) {
+		if f.expired.Load() || r.Header.Get("Authorization") != "Bearer a" {
+			w.WriteHeader(401)
+			return
+		}
+		if s := f.status.Load(); s != 200 {
+			w.Header().Set("Retry-After", "7")
+			w.WriteHeader(int(s))
+			return
+		}
+		fmt.Fprintf(w, `{"is_playing":true,"progress_ms":1000,"item":{"type":"track","duration_ms":2000,"album":{"images":[{"url":"%s/c.jpg","width":300}]}}}`, f.URL)
+	})
+	mux.HandleFunc("/c.jpg", func(w http.ResponseWriter, r *http.Request) { f.covers.Add(1); w.Write(cover.Bytes()) })
+	f.Server = httptest.NewServer(mux)
+	t.Cleanup(f.Close)
+
+	s, err := newSpotify(map[string]string{"SPOTIFY_CLIENT_ID": "id", "SPOTIFY_CLIENT_SECRET": "secret"}, filepath.Join(t.TempDir(), "token.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.accounts, s.api = f.URL, f.URL
+	return f, s
+}
+
+func TestPollerLifecycle(t *testing.T) {
+	f, s := newFake(t)
+	var st atomic.Pointer[State]
+	p := &poller{src: s, state: &st, lastGood: time.Now()}
+	ctx := context.Background()
+
+	p.step(ctx)
+	if st.Load().Mode != NeedLogin {
+		t.Fatal("without a saved login the frame must ask for one")
+	}
+	saveToken(s.tokenFile, "r1")
+	if wait := p.step(ctx); st.Load().Mode != Record || !st.Load().Playing || wait != 1300*time.Millisecond {
+		t.Fatalf("playing: %+v wait %v", st.Load().Mode, wait)
+	}
+	if b, _ := os.ReadFile(s.tokenFile); string(b) != `{"refresh_token":"r2"}` {
+		t.Fatalf("rotated login not saved: %s", b)
+	}
+	f.expired.Store(true) // access token dies early
+	p.step(ctx)
+	if st.Load().Mode != Record || f.tokens.Load() != 2 || f.covers.Load() != 1 {
+		t.Fatalf("renewal: tokens %d covers %d", f.tokens.Load(), f.covers.Load())
+	}
+	f.status.Store(429)
+	if wait := p.step(ctx); wait != 7*time.Second || st.Load().Mode != Record {
+		t.Fatalf("rate limit: wait %v", wait)
+	}
+	f.status.Store(503)
+	var wait time.Duration
+	for range 9 {
+		wait = p.step(ctx)
+	}
+	if wait != pollMaxWait || st.Load().Mode != Record {
+		t.Fatalf("short outage must keep the picture: %v wait %v", st.Load().Mode, wait)
+	}
+	p.lastGood = time.Now().Add(-time.Hour)
+	p.step(ctx)
+	if st.Load().Mode != Offline {
+		t.Fatal("long outage must show offline")
+	}
+	f.status.Store(204)
+	p.step(ctx)
+	if st.Load().Mode != Idle {
+		t.Fatal("nothing playing must show idle")
+	}
+	f.status.Store(200)
+	f.expired.Store(true)
+	f.grant.Store(true) // access revoked by the user
+	p.step(ctx)
+	n := f.tokens.Load()
+	p.step(ctx)
+	if st.Load().Mode != NeedLogin || f.tokens.Load() != n {
+		t.Fatal("a revoked login must be reported and not retried")
+	}
+	f.grant.Store(false)
+	saveToken(s.tokenFile, "r3") // logged in again while running
+	p.step(ctx)
+	if st.Load().Mode != Record {
+		t.Fatal("new login not picked up")
 	}
 }
 
