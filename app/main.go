@@ -186,7 +186,8 @@ func notify(msg string) {
 	c.Write([]byte(msg))
 }
 
-func preview() error {
+// sampleArt stands in for an album cover: four coloured quarters.
+func sampleArt() image.Image {
 	art := image.NewRGBA(image.Rect(0, 0, 300, 300))
 	quad := [4]color.RGBA{{238, 70, 60, 255}, {245, 180, 40, 255}, {35, 150, 235, 255}, {65, 185, 95, 255}}
 	for y := range 300 {
@@ -194,7 +195,11 @@ func preview() error {
 			art.SetRGBA(x, y, quad[y/150*2+x/150])
 		}
 	}
-	r, a, f := newRenderer(), scaleArt(art), new(Frame)
+	return art
+}
+
+func preview() error {
+	r, a, f := newRenderer(), scaleArt(sampleArt()), new(Frame)
 	for _, deg := range []float64{0, 45, 90, 135} {
 		r.record(f, a, deg)
 		if err := writePNG(fmt.Sprintf("record-%03.0f.png", deg), f); err != nil {
