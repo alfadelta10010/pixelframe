@@ -145,3 +145,18 @@ func (r *Renderer) ring(f *Frame, c color.RGBA) {
 		}
 	}
 }
+
+// quadrants draws the wiring check: red, green / blue, grey, inside a white border.
+func (r *Renderer) quadrants(f *Frame) {
+	quad := [4]color.RGBA{{255, 0, 0, 0}, {0, 255, 0, 0}, {0, 0, 255, 0}, {90, 90, 90, 0}}
+	for y := range panel {
+		for x := range panel {
+			c := quad[y/(panel/2)*2+x/(panel/2)]
+			if x == 0 || y == 0 || x == panel-1 || y == panel-1 {
+				c = color.RGBA{255, 255, 255, 0}
+			}
+			o := (y*panel + x) * 3
+			f[o], f[o+1], f[o+2] = c.R, c.G, c.B
+		}
+	}
+}
