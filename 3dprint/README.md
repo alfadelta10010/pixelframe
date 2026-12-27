@@ -6,7 +6,7 @@ A desk stand for the Waveshare P2 64x64 panel, with room for a Raspberry Pi Zero
 
 Based on [Tischständer für Waveshare RGB-Matrix-P2-64x64](https://www.printables.com/model/1554595-tischstander-fur-waveshare-rgb-matrix-p2-64x64/) by **Joerg B.** on Printables, licensed under [Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC)](https://creativecommons.org/licenses/by-nc/4.0/).
 
-Everything in this folder, including the changed models, is shared under the same licence: credit Joerg B., say what you changed, and do not use it commercially.
+Everything in this folder, including the changed models, is shared under the same licence, in full in [LICENSE](LICENSE): credit Joerg B., say what you changed, and do not use it commercially.
 
 `rahmenwaveshare64x64-original.stl` (frame and legs) and `deckelwaveshare64x64.stl` (cover) are the original models. The other models are changed versions or test pieces. Changes in `v2/`:
 
