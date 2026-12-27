@@ -4,6 +4,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 )
@@ -33,4 +34,18 @@ func readConfig(path string) (map[string]string, error) {
 		cfg[strings.TrimSpace(k)] = v
 	}
 	return cfg, lines.Err()
+}
+
+// notify tells systemd about readiness and liveness; it does nothing outside systemd.
+func notify(msg string) {
+	path := os.Getenv("NOTIFY_SOCKET")
+	if path == "" {
+		return
+	}
+	c, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	c.Write([]byte(msg))
 }
