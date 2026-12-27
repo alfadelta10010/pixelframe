@@ -98,7 +98,7 @@ In `/var/lib/pixelframe/config.env`. After a change: `sudo systemctl restart pix
 
 ## Credits and licences
 
-- **Original project:** [spotify-matrix](https://github.com/tnarla/spotify-matrix) by tnarla.
+- **Idea:** inspired by [spotify-matrix](https://github.com/tnarla/spotify-matrix) by tnarla, a Python script that spins the album art. This is a separate program, written from scratch in Go.
 - **Stand:** based on [Tischständer für Waveshare RGB-Matrix-P2-64x64](https://www.printables.com/model/1554595-tischstander-fur-waveshare-rgb-matrix-p2-64x64/) by **Joerg B.**, CC BY-NC. Everything in `3dprint/` is for non-commercial use only; see its [licence and list of changes](3dprint/README.md).
 - **LED panel driver:** [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) by Henner Zeller, GPL. `build.sh` downloads it.
 - **Code:** no licence has been chosen yet.
