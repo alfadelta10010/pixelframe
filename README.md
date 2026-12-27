@@ -38,6 +38,8 @@ The Spotify app (developer dashboard) must list this redirect URI exactly: `http
 | Amber ring | Spotify login needed: run `pixelframe auth` |
 | QR code | The Wi-Fi has a login page: scan to join the network `pixelframe`, then log in on the phone |
 
+Brightness follows the time of day: `BRIGHTNESS` by day, `NIGHT_BRIGHTNESS` during `NIGHT` in `TIMEZONE`, all set in `/var/lib/pixelframe/config.env`. After a change: `sudo systemctl restart pixelframe`.
+
 `sudo pixelframe pattern` shows a wiring test: red, green / blue, grey, white border. `sudo pixelframe demo` spins a sample record without Spotify. Stop the service first.
 
 The bonnet has GPIO4 and GPIO18 joined by a soldered wire, so the Pi's hardware times each line; without it, lines flash at random. Refresh is held at 65 Hz because the Pi cannot keep a steady rate near its limit, which shows as brightness dips. On a bonnet without the wire, pass `-mapping adafruit-hat`.

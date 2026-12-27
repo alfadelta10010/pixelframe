@@ -252,11 +252,13 @@ func TestLoginByPaste(t *testing.T) {
 type fakePanel struct {
 	t                  *testing.T
 	shown, drawn, last int
+	dimmed             []int
 	onShow             func(slot int)
 }
 
-func (p *fakePanel) Show(*Frame) { p.shown++; p.last = -1 }
-func (p *fakePanel) Close()      {}
+func (p *fakePanel) Show(*Frame)         { p.shown++; p.last = -1 }
+func (p *fakePanel) SetBrightness(b int) { p.dimmed = append(p.dimmed, b) }
+func (p *fakePanel) Close()              {}
 func (p *fakePanel) Load(slot int, _ *Frame) {
 	if slot == p.last {
 		p.t.Error("drew into the frame on show")
@@ -274,10 +276,11 @@ func (p *fakePanel) Flip(slot int) {
 
 func TestSpinReusesFrames(t *testing.T) {
 	var st atomic.Pointer[State]
+	level := 40
 	run := func(p *fakePanel) (beats int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 		defer cancel()
-		spin(ctx, p, st.Load, 10, func() { beats++ })
+		spin(ctx, p, st.Load, 10, func(*State) int { return level }, func() { beats++ })
 		return
 	}
 	st.Store(&State{Mode: Idle})
@@ -306,6 +309,24 @@ func TestSpinReusesFrames(t *testing.T) {
 	p.shown, p.drawn = 0, 0
 	if run(p); p.drawn != 1 || p.shown != 1 {
 		t.Errorf("paused with a new cover: %d shown, %d drawn", p.shown, p.drawn)
+	}
+}
+
+func TestSpinDimsStoredFrames(t *testing.T) {
+	var st atomic.Pointer[State]
+	st.Store(&State{Mode: Record, Art: quadArt(), Playing: true})
+	level := 40
+	p := &fakePanel{t: t, last: -1}
+	p.onShow = func(int) {
+		if p.shown == 30 {
+			level = 15
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1300*time.Millisecond)
+	defer cancel()
+	spin(ctx, p, st.Load, 10, func(*State) int { return level }, func() {})
+	if p.drawn != 20 || len(p.dimmed) != 2 || p.dimmed[1] != 15 {
+		t.Errorf("%d drawn, brightness %v", p.drawn, p.dimmed)
 	}
 }
 

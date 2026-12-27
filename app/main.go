@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 const usage = `usage: pixelframe [flags] <command>
@@ -103,6 +104,10 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return err
 	}
+	dim, err := newDimmer(cfg, o.brightness)
+	if err != nil {
+		return err
+	}
 	d, err := openDisplay(o, o.user)
 	if err != nil {
 		return err
@@ -122,7 +127,13 @@ func run(ctx context.Context, o options) error {
 		}
 		return state.Load()
 	}
-	spin(ctx, d, current, o.turn(), func() { notify("WATCHDOG=1") })
+	bright := func(st *State) int {
+		if st.Mode == Notice {
+			return dim.day // phones must be able to scan the QR code at night too
+		}
+		return dim.at(time.Now())
+	}
+	spin(ctx, d, current, o.turn(), bright, func() { notify("WATCHDOG=1") })
 	notify("STOPPING=1")
 	return nil
 }
@@ -149,7 +160,7 @@ func demo(ctx context.Context, o options) error {
 	defer d.Close()
 	var state atomic.Pointer[State]
 	state.Store(&State{Mode: Record, Art: scaleArt(sampleArt()), Playing: true})
-	spin(ctx, d, state.Load, o.turn(), func() {})
+	spin(ctx, d, state.Load, o.turn(), func(*State) int { return o.brightness }, func() {})
 	return nil
 }
 

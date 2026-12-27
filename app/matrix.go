@@ -72,4 +72,6 @@ func fill(c *C.struct_LedCanvas, f *Frame) {
 	C.set_image(c, 0, 0, (*C.uint8_t)(&f[0]), C.size_t(len(f)), panel, panel, 0)
 }
 
+func (d *matrix) SetBrightness(percent int) { C.led_matrix_set_brightness(d.m, C.uint8_t(percent)) }
+
 func (d *matrix) Close() { C.led_matrix_delete(d.m) }
