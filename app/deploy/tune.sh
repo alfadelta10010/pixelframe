@@ -41,3 +41,6 @@ systemctl disable udisks2.service
 systemctl disable rpi-eeprom-update.service
 
 systemctl disable e2scrub_reap.service e2scrub_all.timer
+
+# Only provides pixelframe.local; Tailscale gives the name pixelframe everywhere.
+systemctl disable --now avahi-daemon.service avahi-daemon.socket
