@@ -1,10 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -178,6 +182,33 @@ func pickCover(images []coverImage) string {
 		}
 	}
 	return best.URL
+}
+
+// Cover downloads and scales album art.
+func (s *Spotify) Cover(ctx context.Context, url string) (*Art, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return nil, err
+	}
+	status, _, body, err := s.do(req, maxImage)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("cover: HTTP %d", status)
+	}
+	conf, _, err := image.DecodeConfig(bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("cover: %w", err)
+	}
+	if conf.Width < 1 || conf.Height < 1 || conf.Width > maxSide || conf.Height > maxSide {
+		return nil, fmt.Errorf("cover: unusable size %dx%d", conf.Width, conf.Height)
+	}
+	img, _, err := image.Decode(bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("cover: %w", err)
+	}
+	return scaleArt(img), nil
 }
 
 // refresh gets a new access token. The access token lives only in memory; the file changes
