@@ -31,7 +31,7 @@ lib() {
 	[ -f "$T/lib/librgbmatrix.a" ] && return
 	rm -rf "$T/lib"; mkdir -p "$T/lib/obj"
 	local flags="$TARGET -O3 -I$T/matrix/include -I$T/matrix/lib $(find "$T/matrix/lib/rp1/rp1_pio_vendor" -type d -name include -printf "-I%p ")"
-	(cd "$T/matrix/lib" && find . -name '*.cc' -o -name '*.c') | xargs -P4 -I{} sh -ec '
+	(cd "$T/matrix/lib" && ls *.cc *.c rp1/*.cc rp1/*.c) | xargs -P4 -I{} sh -ec '
 		out="$2/lib/obj/$(echo "$1" | tr / _).o"
 		case $1 in
 		*.cc) "$3" c++ $4 -std=c++17 -fno-exceptions -c "$2/matrix/lib/$1" -o "$out" ;;
