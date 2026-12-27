@@ -1,0 +1,41 @@
+# Spotify Matrix
+
+Shows the album art playing on Spotify as a spinning record on a 64x64 RGB LED panel, on a Raspberry Pi Zero W with
+the Adafruit RGB Matrix Bonnet. The record stops at its current angle when playback is paused.
+
+| Folder / file | What it is |
+|---|---|
+| `app/` | The program for the Pi, in Go (one static ARMv6 binary) |
+| `3dprint/` | The stand: models, generator and checks |
+| `PIXELFRAME.md` | The Pi itself: access, network, OS, hardware |
+
+## Build and install
+
+```bash
+cd app
+go test ./...
+./build.sh             # first run downloads the pinned compiler and matrix library into app/.tools
+./deploy.sh            # copies to spotify@pixelframe.local and installs; asks for the sudo password
+```
+
+Then on the Pi, once:
+
+```bash
+nano /var/lib/pixelframe/config.env                    # Spotify client ID and secret
+pixelframe auth                                        # log in; works from a browser on any machine
+sudo systemctl enable --now pixelframe
+```
+
+The Spotify app (developer dashboard) must list this redirect URI exactly: `http://127.0.0.1:8888/callback`
+
+## On the panel
+
+| Picture | Meaning |
+|---|---|
+| Spinning / still record | Playing / paused |
+| Grey ring | Nothing playing |
+| Blue ring | No contact with Spotify for 90 seconds |
+| Amber ring | Spotify login needed: run `pixelframe auth` |
+
+`sudo pixelframe pattern` shows a wiring test: red, green / blue, grey, white border. Stop the service first.
+Logs: `journalctl -u pixelframe`. All settings: `pixelframe -h`.
