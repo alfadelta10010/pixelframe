@@ -42,3 +42,5 @@ systemctl disable udisks2.service
 
 # The Zero has no such chip.
 systemctl disable rpi-eeprom-update.service
+
+systemctl disable e2scrub_reap.service e2scrub_all.timer
