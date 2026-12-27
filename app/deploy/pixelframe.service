@@ -7,6 +7,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=notify
 # Starts as root for the panel hardware, then switches itself to user spotify.
+# Give the Wi-Fi up to 30 seconds first; without it the panel starts anyway and shows the problem.
+ExecStartPre=-/usr/bin/nm-online -q -t 30
 ExecStart=/usr/local/bin/pixelframe run
 # Draw ahead of ordinary jobs, or the record slows down whenever something else runs.
 CPUSchedulingPolicy=rr
