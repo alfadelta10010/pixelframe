@@ -32,3 +32,5 @@ sed -i "s/^camera_auto_detect=1/camera_auto_detect=0/" $boot
 printf "blacklist bcm2835_codec\nblacklist bcm2835_v4l2\nblacklist bcm2835_isp\n" > /etc/modprobe.d/pixelframe-no-camera.conf
 
 grep -q "^dtoverlay=disable-bt" $boot || printf "\n[all]\ndtoverlay=disable-bt\n" >> $boot
+
+systemctl disable getty@tty1.service keyboard-setup.service console-setup.service
