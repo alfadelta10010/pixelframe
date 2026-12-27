@@ -242,26 +242,63 @@ func TestLoginByPaste(t *testing.T) {
 	}
 }
 
-type fakePanel struct{ shown int }
+type fakePanel struct {
+	t                  *testing.T
+	shown, drawn, last int
+	onShow             func(slot int)
+}
 
-func (p *fakePanel) Show(*Frame) { p.shown++ }
+func (p *fakePanel) Show(*Frame) { p.shown++; p.last = -1 }
 func (p *fakePanel) Close()      {}
+func (p *fakePanel) Load(slot int, _ *Frame) {
+	if slot == p.last {
+		p.t.Error("drew into the frame on show")
+	}
+	p.drawn++
+}
+func (p *fakePanel) Flip(slot int) {
+	p.shown++
+	p.last = slot
+	if p.onShow != nil {
+		p.onShow(slot)
+	}
+	time.Sleep(time.Millisecond)
+}
 
-func TestSpinDrawsOnlyWhenNeeded(t *testing.T) {
-	count := func(s *State) (int, int) {
-		var st atomic.Pointer[State]
-		st.Store(s)
-		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+func TestSpinReusesFrames(t *testing.T) {
+	var st atomic.Pointer[State]
+	run := func(p *fakePanel) (beats int) {
+		ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 		defer cancel()
-		p, beats := &fakePanel{}, 0
-		spin(ctx, p, st.Load, 50, 20, func() { beats++ })
-		return p.shown, beats
+		spin(ctx, p, st.Load, 10, func() { beats++ })
+		return
 	}
-	if n, beats := count(&State{Mode: Record, Art: quadArt(), Playing: true}); n < 60 || beats != 2 {
-		t.Errorf("playing: %d frames, %d beats", n, beats)
+	st.Store(&State{Mode: Idle})
+	p := &fakePanel{t: t, last: -1}
+	if beats := run(p); p.shown != 1 || p.drawn != 0 || beats != 1 {
+		t.Errorf("idle: %d shown, %d drawn, %d beats", p.shown, p.drawn, beats)
 	}
-	if n, beats := count(&State{Mode: Record, Art: quadArt()}); n > 3 || beats != 2 {
-		t.Errorf("paused: %d frames, %d beats", n, beats)
+	one, two := quadArt(), quadArt()
+	st.Store(&State{Mode: Record, Art: one, Playing: true})
+	p = &fakePanel{t: t, last: -1}
+	p.onShow = func(slot int) {
+		switch {
+		case p.shown == 35: // a new cover is redrawn once per frame
+			st.Store(&State{Mode: Record, Art: two, Playing: true})
+		case p.shown == 60: // pausing holds the frame
+			st.Store(&State{Mode: Record, Art: two})
+		case p.shown == 61:
+			t.Error("moved while paused")
+		}
+	}
+	if run(p); p.drawn != 20 || p.shown != 60 {
+		t.Errorf("record: %d shown, %d drawn", p.shown, p.drawn)
+	}
+	p.onShow = nil
+	st.Store(&State{Mode: Record, Art: one})
+	p.shown, p.drawn = 0, 0
+	if run(p); p.drawn != 1 || p.shown != 1 {
+		t.Errorf("paused with a new cover: %d shown, %d drawn", p.shown, p.drawn)
 	}
 }
 

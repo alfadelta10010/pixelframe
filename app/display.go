@@ -6,9 +6,12 @@ import (
 	"time"
 )
 
-// Display is the LED panel, or a stand-in for tests.
+// Display is the LED panel, or a stand-in for tests. Show and Flip return at the panel's next
+// refresh, which is what paces the animation.
 type Display interface {
-	Show(*Frame) // blocks until the panel has taken the frame
+	Show(*Frame)
+	Load(slot int, f *Frame) // keeps a frame in panel format; slot must not be the one on show
+	Flip(slot int)           // shows a loaded frame at almost no cost
 	Close()
 }
 
@@ -19,55 +22,52 @@ var ringColour = map[Mode]color.RGBA{
 	NeedLogin: {120, 50, 0, 0}, // amber: log in to Spotify again
 }
 
-// spin draws the current state until ctx ends. It redraws only while the record turns or the
-// state changes; alive is called about once a second as proof that the panel still responds.
-func spin(ctx context.Context, d Display, state func() *State, fps, rpm float64, alive func()) {
+// spin draws the current state until ctx ends. A turn of the record is a fixed number of frames,
+// one per panel refresh. Each is drawn the first time it is needed and then reused until the cover
+// changes, so a turning record costs next to nothing. alive is called about once a second as proof
+// that the panel still responds.
+func spin(ctx context.Context, d Display, state func() *State, turn int, alive func()) {
 	r := newRenderer()
 	frame := new(Frame)
-	tick := time.NewTicker(time.Duration(float64(time.Second) / fps))
-	defer tick.Stop()
-
+	loaded := make([]*Art, turn) // which cover each slot holds
 	var shown *State
-	var angle float64
-	last := time.Now()
-	lastAlive := time.Time{}
-	for {
-		now := time.Now()
-		// A long stall must not make the record jump.
-		dt := min(now.Sub(last), 250*time.Millisecond).Seconds()
-		last = now
-
+	var lastAlive time.Time
+	slot := 0
+	for ctx.Err() == nil {
 		st := state()
-		turning := st.Mode == Record && st.Playing
-		if turning {
-			angle += 360 * rpm / 60 * dt
-			if angle >= 360 {
-				angle -= 360
+		record := st.Mode == Record
+		turning := record && st.Playing
+		changed := shown == nil || st.Mode != shown.Mode || st.Art != shown.Art || st.Picture != shown.Picture
+		beat := time.Since(lastAlive) >= time.Second
+		switch {
+		case record && (turning || changed):
+			slot = (slot + 1) % turn // also when paused: the slot on show must not be redrawn
+			if loaded[slot] != st.Art {
+				r.record(frame, st.Art, 360*float64(slot)/float64(turn))
+				d.Load(slot, frame)
+				loaded[slot] = st.Art
 			}
-		}
-		beat := now.Sub(lastAlive) >= time.Second
-		if turning || st != shown {
-			switch st.Mode {
-			case Record:
-				r.record(frame, st.Art, angle)
-			case Notice:
+			d.Flip(slot)
+		case record && beat:
+			d.Flip(slot)
+		case changed || beat:
+			if st.Mode == Notice {
 				*frame = *st.Picture
-			default:
+			} else if !record {
 				r.ring(frame, ringColour[st.Mode])
 			}
-			shown = st
-		}
-		if turning || st == shown && beat {
 			d.Show(frame)
 		}
+		shown = st
 		if beat {
-			lastAlive = now
+			lastAlive = time.Now()
 			alive()
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
+		if !turning {
+			select {
+			case <-ctx.Done():
+			case <-time.After(50 * time.Millisecond):
+			}
 		}
 	}
 }

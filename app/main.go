@@ -36,9 +36,12 @@ flags:
 type options struct {
 	dir, user, mapping, probe              string
 	brightness, slowdown, pwmBits, refresh int
-	fps, rpm                               float64
+	rpm                                    float64
 	showRefresh                            bool
 }
+
+// turn is the number of frames in one turn of the record.
+func (o options) turn() int { return int(float64(o.refresh)*60/o.rpm + 0.5) }
 
 func main() {
 	log.SetFlags(0) // journald adds the time
@@ -49,15 +52,14 @@ func main() {
 	flag.IntVar(&o.brightness, "brightness", 40, "percent, 1-100")
 	flag.IntVar(&o.slowdown, "slowdown", 1, "GPIO slowdown; raise it if the picture glitches")
 	flag.IntVar(&o.pwmBits, "pwm-bits", 9, "colour depth, 1-11; lower refreshes faster")
-	flag.IntVar(&o.refresh, "refresh", 65, "panel refresh limit in Hz, 0 = none; keep it below what the Pi can reach, or brightness wavers")
+	flag.IntVar(&o.refresh, "refresh", 65, "panel refreshes and record frames per second; keep it below what the Pi can reach, or brightness wavers")
 	flag.BoolVar(&o.showRefresh, "show-refresh", false, "print the panel refresh rate")
-	flag.Float64Var(&o.fps, "fps", 20, "frames per second while the record turns")
 	flag.Float64Var(&o.rpm, "rpm", 20, "record speed")
 	flag.StringVar(&o.probe, "probe", probeURL, "address that answers 204 when the internet is reachable")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage); flag.PrintDefaults() }
 	flag.Parse()
 	if flag.NArg() != 1 || o.brightness < 1 || o.brightness > 100 || o.pwmBits < 1 || o.pwmBits > 11 ||
-		o.fps <= 0 || o.rpm <= 0 || o.slowdown < 1 || o.refresh < 0 {
+		o.rpm < 1 || o.rpm > 100 || o.slowdown < 1 || o.refresh < 30 || o.refresh > 200 {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -120,7 +122,7 @@ func run(ctx context.Context, o options) error {
 		}
 		return state.Load()
 	}
-	spin(ctx, d, current, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
+	spin(ctx, d, current, o.turn(), func() { notify("WATCHDOG=1") })
 	notify("STOPPING=1")
 	return nil
 }
@@ -147,7 +149,7 @@ func demo(ctx context.Context, o options) error {
 	defer d.Close()
 	var state atomic.Pointer[State]
 	state.Store(&State{Mode: Record, Art: scaleArt(sampleArt()), Playing: true})
-	spin(ctx, d, state.Load, o.fps, o.rpm, func() {})
+	spin(ctx, d, state.Load, o.turn(), func() {})
 	return nil
 }
 

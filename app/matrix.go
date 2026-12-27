@@ -14,8 +14,10 @@ import (
 )
 
 type matrix struct {
-	m      *C.struct_RGBLedMatrix
-	canvas *C.struct_LedCanvas
+	m     *C.struct_RGBLedMatrix
+	still [2]*C.struct_LedCanvas // for Show; one is on the panel while the other is drawn
+	next  int
+	slots []*C.struct_LedCanvas
 }
 
 // openDisplay starts the panel. It needs root; the library then switches the whole process to
@@ -43,12 +45,31 @@ func openDisplay(o options, dropTo string) (Display, error) {
 	if m == nil {
 		return nil, errors.New("cannot start the panel (is this running as root?)")
 	}
-	return &matrix{m, C.led_matrix_create_offscreen_canvas(m)}, nil
+	d := &matrix{m: m, slots: make([]*C.struct_LedCanvas, o.turn())}
+	for i := range d.still {
+		d.still[i] = C.led_matrix_create_offscreen_canvas(m)
+	}
+	return d, nil
 }
 
 func (d *matrix) Show(f *Frame) {
-	C.set_image(d.canvas, 0, 0, (*C.uint8_t)(&f[0]), C.size_t(len(f)), panel, panel, 0)
-	d.canvas = C.led_matrix_swap_on_vsync(d.m, d.canvas)
+	c := d.still[d.next]
+	d.next ^= 1
+	fill(c, f)
+	C.led_matrix_swap_on_vsync(d.m, c)
+}
+
+func (d *matrix) Load(slot int, f *Frame) {
+	if d.slots[slot] == nil {
+		d.slots[slot] = C.led_matrix_create_offscreen_canvas(d.m) // about 90 KB
+	}
+	fill(d.slots[slot], f)
+}
+
+func (d *matrix) Flip(slot int) { C.led_matrix_swap_on_vsync(d.m, d.slots[slot]) }
+
+func fill(c *C.struct_LedCanvas, f *Frame) {
+	C.set_image(c, 0, 0, (*C.uint8_t)(&f[0]), C.size_t(len(f)), panel, panel, 0)
 }
 
 func (d *matrix) Close() { C.led_matrix_delete(d.m) }
