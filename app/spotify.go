@@ -45,6 +45,7 @@ type Spotify struct {
 
 	access  string
 	expires time.Time
+	revoked string // refresh token Spotify has refused; not sent again
 }
 
 // Playing is the part of the currently-playing reply the frame needs.
@@ -223,7 +224,7 @@ func (s *Spotify) refresh(ctx context.Context) error {
 	var saved struct {
 		Refresh string `json:"refresh_token"`
 	}
-	if json.Unmarshal(raw, &saved) != nil || saved.Refresh == "" {
+	if json.Unmarshal(raw, &saved) != nil || saved.Refresh == "" || saved.Refresh == s.revoked {
 		return errLogin
 	}
 	return s.token(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {saved.Refresh}}, saved.Refresh)
@@ -251,6 +252,7 @@ func (s *Spotify) token(ctx context.Context, form url.Values, oldRefresh string)
 	case status == http.StatusTooManyRequests:
 		return rateLimit(head)
 	case r.Error == "invalid_grant":
+		s.revoked = oldRefresh
 		return errLogin
 	case status != http.StatusOK:
 		return fmt.Errorf("token: HTTP %d: %.200s", status, body)
