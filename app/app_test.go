@@ -43,9 +43,9 @@ func TestRecordTurnsClockwise(t *testing.T) {
 	if at(f, 0, 0) != [3]byte{} || at(f, 32, 32) != [3]byte{} {
 		t.Fatal("corner and spindle hole must be black")
 	}
-	for x := range 6 { // no art may leak out past the dark rim
-		if c := at(f, x, 32); max(c[0], c[1], c[2]) > 40 && x < 4 {
-			t.Fatalf("fringe at x=%d: %v", x, c)
+	for _, p := range [][2]int{{0, 31}, {63, 32}, {31, 0}, {32, 63}} { // art reaches all four edges
+		if c := at(f, p[0], p[1]); max(c[0], c[1], c[2]) < 200 {
+			t.Fatalf("dark edge at %v: %v", p, c)
 		}
 	}
 	r.record(f, a, 90)

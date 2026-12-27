@@ -9,8 +9,7 @@ import (
 // Geometry of the 64x64 panel and the record drawn on it.
 const (
 	panel      = 64
-	margin     = 2
-	disc       = panel - 2*margin // album art diameter
+	disc       = panel // album art diameter: edge to edge
 	frameBytes = panel * panel * 3
 )
 
@@ -81,7 +80,6 @@ func newRenderer() *Renderer {
 			blend(inside(d, 5.5)*210/255, 16)               // label
 			blend((inside(d, 5.5)-inside(d, 4.5))*0.9, 220) // label ring
 			blend(inside(d, 2.5), 0)                        // spindle hole
-			blend(1-inside(d, outer-2), 6)                  // dark rim
 			blend(1-inside(d, outer), 0)                    // outside the disc
 			i := y*panel + x
 			r.over.keep[i], r.over.add[i] = uint16(keep*256+0.5), uint16(add*256+0.5)
