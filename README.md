@@ -1,8 +1,14 @@
-# Spotify Matrix
+# Pixelframe
 
-A small LED panel that shows the album art playing on Spotify as a spinning record. Pause the music and the record stops where it is.
+A 64x64 LED panel that shows what is playing on Spotify as a spinning record, with the album art as its face. Pause the music and the record stops where it is.
 
-It runs on a Raspberry Pi Zero W and is made to be left alone: it starts at power-on, rides out Wi-Fi drops, dims at night, and helps you through Wi-Fi login pages with a QR code.
+It is built to be plugged in and left alone, even in someone else's home:
+
+- **Smooth:** a steady 65 frames per second on a Raspberry Pi Zero W, using about 25 MB of memory.
+- **Starts by itself** at power-on, and recovers from Wi-Fi and Spotify outages.
+- **Wi-Fi with a login page:** the panel shows a QR code, and you log in on your phone.
+- **Dims at night**, on a schedule you choose.
+- **Has its own stand**, 3D-printed, that packs flat for shipping.
 
 | Folder / file | What it is |
 |---|---|
