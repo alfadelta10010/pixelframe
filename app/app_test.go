@@ -197,8 +197,13 @@ func TestPollerLifecycle(t *testing.T) {
 	}
 	f.status.Store(204)
 	p.step(ctx)
+	if got := st.Load(); got.Mode != Record || got.Playing || got.Art == nil {
+		t.Fatalf("the last record must stay, stopped, for a while: %+v", got.Mode)
+	}
+	p.lastSong = time.Now().Add(-holdRecord)
+	p.step(ctx)
 	if st.Load().Mode != Idle {
-		t.Fatal("nothing playing must show idle")
+		t.Fatal("nothing playing for long must show idle")
 	}
 	f.status.Store(200)
 	f.expired.Store(true)

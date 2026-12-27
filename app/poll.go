@@ -33,6 +33,7 @@ const (
 	pollIdle     = 5 * time.Second
 	pollMaxWait  = time.Minute
 	offlineAfter = 90 * time.Second // ride out short Wi-Fi drops without changing the picture
+	holdRecord   = 5 * time.Minute  // Spotify forgets a paused song within seconds; keep showing it
 )
 
 type source interface {
@@ -47,6 +48,7 @@ type poller struct {
 	art      *Art
 	failures int
 	lastGood time.Time
+	lastSong time.Time // when Spotify last named a song
 	lastLog  string
 }
 
@@ -65,9 +67,14 @@ func (p *poller) step(ctx context.Context) time.Duration {
 	p.failures, p.lastGood = 0, time.Now()
 	if now == nil {
 		p.logOnce("nothing playing")
+		if p.art != nil && time.Since(p.lastSong) < holdRecord {
+			p.state.Store(&State{Mode: Record, Art: p.art})
+			return pollIdle
+		}
 		p.state.Store(&State{Mode: Idle})
 		return pollIdle
 	}
+	p.lastSong = p.lastGood
 	if now.Playing {
 		p.logOnce("playing")
 	} else {
