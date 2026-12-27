@@ -117,6 +117,7 @@ func portal(ctx context.Context, url string) error {
 	notify("READY=1")
 
 	var g gate
+	var tail reviver
 	up := false
 	for {
 		r := probe(ctx, url, nil)
@@ -147,6 +148,12 @@ func portal(ctx context.Context, url string) error {
 		wait := 10 * time.Second
 		if r == online && !up {
 			wait = time.Minute
+			if tail.due(tailnetLost(ctx, tailscaleSocket)) {
+				log.Print("portal: Tailscale is stuck offline; restarting it")
+				if _, err := command(ctx, "systemctl", "try-restart", "tailscaled"); err != nil {
+					log.Print("portal: ", err)
+				}
+			}
 		}
 		notify("WATCHDOG=1")
 		select {
