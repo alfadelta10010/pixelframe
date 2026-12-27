@@ -1,7 +1,7 @@
 [Unit]
 Description=Spotify record on the LED panel
-# Starts without waiting for the network; the program retries until it is online.
-After=basic.target
+# Last in the boot: the panel takes much of the single core and would slow everything else down.
+After=basic.target NetworkManager.service ssh.service tailscaled.service pixelframe-portal.service
 StartLimitIntervalSec=0
 
 [Service]
