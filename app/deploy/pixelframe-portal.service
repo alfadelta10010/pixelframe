@@ -1,0 +1,20 @@
+[Unit]
+Description=Wi-Fi login page helper for pixelframe
+After=NetworkManager.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/pixelframe portal
+Restart=always
+RestartSec=10
+# Longer than the slowest round: probes plus opening the setup network.
+WatchdogSec=300
+RuntimeDirectory=pixelframe-portal
+StateDirectory=pixelframe-portal
+StateDirectoryMode=0700
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

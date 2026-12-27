@@ -10,8 +10,10 @@ fi
 # Rename over the old binary, so this also works while the service is running.
 install -m 0755 pixelframe /usr/local/bin/pixelframe.new
 mv /usr/local/bin/pixelframe.new /usr/local/bin/pixelframe
-install -m 0644 pixelframe.service /etc/systemd/system/pixelframe.service
+install -m 0644 pixelframe.service pixelframe-portal.service /etc/systemd/system/
 systemctl daemon-reload
 # Leaves enabling and starting to you, until a login exists.
-if systemctl is-active -q pixelframe; then systemctl restart pixelframe; fi
+for s in pixelframe pixelframe-portal; do
+	if systemctl is-active -q $s; then systemctl restart $s; fi
+done
 echo "installed"
