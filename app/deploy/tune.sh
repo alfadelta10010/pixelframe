@@ -34,3 +34,6 @@ printf "blacklist bcm2835_codec\nblacklist bcm2835_v4l2\nblacklist bcm2835_isp\n
 grep -q "^dtoverlay=disable-bt" $boot || printf "\n[all]\ndtoverlay=disable-bt\n" >> $boot
 
 systemctl disable getty@tty1.service keyboard-setup.service console-setup.service
+
+# Log and disk cleanup run from systemd timers instead.
+systemctl disable cron.service
