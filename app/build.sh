@@ -30,7 +30,7 @@ fetch() {
 lib() {
 	[ -f "$T/lib/librgbmatrix.a" ] && return
 	rm -rf "$T/lib"; mkdir -p "$T/lib/obj"
-	local flags="$TARGET -O3 -I$T/matrix/include -I$T/matrix/lib -I$T/matrix/lib/rp1/rp1_pio_vendor"
+	local flags="$TARGET -O3 -I$T/matrix/include -I$T/matrix/lib $(find "$T/matrix/lib/rp1/rp1_pio_vendor" -type d -name include -printf "-I%p ")"
 	(cd "$T/matrix/lib" && find . -name '*.cc' -o -name '*.c') | xargs -P4 -I{} sh -ec '
 		out="$2/lib/obj/$(echo "$1" | tr / _).o"
 		case $1 in
