@@ -78,11 +78,11 @@ func newRenderer() *Renderer {
 			d := math.Hypot(float64(x)-centre, float64(y)-centre)
 			keep, add := 1.0, 0.0
 			blend := func(alpha, grey float64) { keep, add = keep*(1-alpha), add*(1-alpha)+grey*alpha }
-			blend(inside(d, 5.5)*210/255, 16)                  // label
-			blend((inside(d, 5.5)-inside(d, 4.5))*90/255, 220) // label ring
-			blend(inside(d, 2.5), 0)                           // spindle hole
-			blend(1-inside(d, outer-2), 6)                     // dark rim
-			blend(1-inside(d, outer), 0)                       // outside the disc
+			blend(inside(d, 5.5)*210/255, 16)               // label
+			blend((inside(d, 5.5)-inside(d, 4.5))*0.9, 220) // label ring
+			blend(inside(d, 2.5), 0)                        // spindle hole
+			blend(1-inside(d, outer-2), 6)                  // dark rim
+			blend(1-inside(d, outer), 0)                    // outside the disc
 			i := y*panel + x
 			r.over.keep[i], r.over.add[i] = uint16(keep*256+0.5), uint16(add*256+0.5)
 		}
