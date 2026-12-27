@@ -47,7 +47,7 @@ func main() {
 	flag.IntVar(&o.brightness, "brightness", 50, "percent, 1-100")
 	flag.IntVar(&o.slowdown, "slowdown", 1, "GPIO slowdown; raise it if the picture glitches")
 	flag.IntVar(&o.pwmBits, "pwm-bits", 9, "colour depth, 1-11; lower refreshes faster")
-	flag.IntVar(&o.refresh, "refresh", 100, "panel refresh limit in Hz, 0 = none")
+	flag.IntVar(&o.refresh, "refresh", 65, "panel refresh limit in Hz, 0 = none; keep it below what the Pi can reach, or brightness wavers")
 	flag.BoolVar(&o.showRefresh, "show-refresh", false, "print the panel refresh rate")
 	flag.Float64Var(&o.fps, "fps", 20, "frames per second while the record turns")
 	flag.Float64Var(&o.rpm, "rpm", 20, "record speed")
