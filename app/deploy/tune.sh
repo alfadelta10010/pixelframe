@@ -27,3 +27,6 @@ fi
 boot=/boot/firmware/config.txt
 [ -e $boot.bak ] || cp $boot $boot.bak
 sed -i -e "s/^dtoverlay=vc4-kms-v3d/#&/" -e "s/^display_auto_detect=1/display_auto_detect=0/" $boot
+
+sed -i "s/^camera_auto_detect=1/camera_auto_detect=0/" $boot
+printf "blacklist bcm2835_codec\nblacklist bcm2835_v4l2\nblacklist bcm2835_isp\n" > /etc/modprobe.d/pixelframe-no-camera.conf
