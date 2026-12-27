@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -256,6 +257,18 @@ func TestSpinDrawsOnlyWhenNeeded(t *testing.T) {
 	}
 	if n, beats := count(&State{Mode: Record, Art: quadArt()}); n > 3 || beats != 2 {
 		t.Errorf("paused: %d frames, %d beats", n, beats)
+	}
+}
+
+func TestReadConfig(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c")
+	os.WriteFile(p, []byte("# x\nA=1\n B = \"two=2\" \n"), 0o600)
+	c, err := readConfig(p)
+	if err != nil || c["A"] != "1" || c["B"] != "two=2" {
+		t.Fatal(c, err)
+	}
+	if _, err := readConfig(p + "no"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
 	}
 }
 
