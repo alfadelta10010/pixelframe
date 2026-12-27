@@ -9,6 +9,13 @@ import (
 	"strings"
 )
 
+type options struct {
+	dir, user, mapping                     string
+	brightness, slowdown, pwmBits, refresh int
+	fps, rpm                               float64
+	showRefresh                            bool
+}
+
 // readConfig reads KEY=value lines; # starts a comment line and quotes around values are optional.
 func readConfig(path string) (map[string]string, error) {
 	f, err := os.Open(path)
