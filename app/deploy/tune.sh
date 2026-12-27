@@ -39,3 +39,6 @@ systemctl disable getty@tty1.service keyboard-setup.service console-setup.servic
 systemctl disable cron.service
 
 systemctl disable udisks2.service
+
+# The Zero has no such chip.
+systemctl disable rpi-eeprom-update.service
