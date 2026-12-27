@@ -38,4 +38,6 @@ The Spotify app (developer dashboard) must list this redirect URI exactly: `http
 | Amber ring | Spotify login needed: run `pixelframe auth` |
 
 `sudo pixelframe pattern` shows a wiring test: red, green / blue, grey, white border. Stop the service first.
+
+The bonnet has GPIO4 and GPIO18 joined by a soldered wire, so the Pi's hardware times each line; without it, lines flash at random. On a bonnet without the wire, pass `-mapping adafruit-hat`.
 Logs: `journalctl -u pixelframe`. All settings: `pixelframe -h`.

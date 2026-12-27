@@ -43,7 +43,7 @@ func main() {
 	var o options
 	flag.StringVar(&o.dir, "dir", "/var/lib/pixelframe", "folder with config.env and the saved Spotify login")
 	flag.StringVar(&o.user, "user", "spotify", "user to switch to once the panel is running")
-	flag.StringVar(&o.mapping, "mapping", "adafruit-hat", "panel wiring; adafruit-hat-pwm if GPIO4 and GPIO18 are joined")
+	flag.StringVar(&o.mapping, "mapping", "adafruit-hat-pwm", "panel wiring; adafruit-hat if GPIO4 and GPIO18 are not joined")
 	flag.IntVar(&o.brightness, "brightness", 50, "percent, 1-100")
 	flag.IntVar(&o.slowdown, "slowdown", 1, "GPIO slowdown; raise it if the picture glitches")
 	flag.IntVar(&o.pwmBits, "pwm-bits", 9, "colour depth, 1-11; lower refreshes faster")
