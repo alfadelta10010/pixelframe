@@ -22,3 +22,8 @@ if ! grep -q cgroup_enable=memory /boot/firmware/cmdline.txt; then
 	cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.bak
 	sed -i "1s/\$/ cgroup_enable=memory/" /boot/firmware/cmdline.txt
 fi
+
+# No screen is ever attached. Undo for all config.txt changes: restore config.txt.bak
+boot=/boot/firmware/config.txt
+[ -e $boot.bak ] || cp $boot $boot.bak
+sed -i -e "s/^dtoverlay=vc4-kms-v3d/#&/" -e "s/^display_auto_detect=1/display_auto_detect=0/" $boot
