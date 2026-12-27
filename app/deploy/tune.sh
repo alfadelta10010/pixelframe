@@ -10,3 +10,6 @@ printf "[connection]\nwifi.powersave=2\n" > /etc/NetworkManager/conf.d/90-pixelf
 
 # Unused here. Undo: systemctl enable bluetooth
 systemctl disable bluetooth.service
+
+# pixelframe retries until it is online. Undo: systemctl enable NetworkManager-wait-online
+systemctl disable NetworkManager-wait-online.service
