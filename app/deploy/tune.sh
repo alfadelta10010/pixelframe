@@ -1,0 +1,6 @@
+#!/bin/sh
+# Optional, on the Pi as root: frees the Zero's single core for the panel. Takes effect after a reboot.
+set -eu
+
+# cloud-init only matters on the first boot. Undo: rm /etc/cloud/cloud-init.disabled
+touch /etc/cloud/cloud-init.disabled
