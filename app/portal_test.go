@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 )
 
@@ -49,4 +50,16 @@ func TestGate(t *testing.T) {
 		step(unreachable, true)
 	}
 	step(unreachable, false) // the Wi-Fi itself is gone
+}
+
+func TestParseNetworkTools(t *testing.T) {
+	if got := parseDNS("192.168.1.1 | 1.1.1.1\n"); !slices.Equal(got, []string{"192.168.1.1", "1.1.1.1"}) {
+		t.Error(got)
+	}
+	if ch, err := channelOf("Connected to aa\n\tSSID: x\n\tfreq: 2447.0\n"); ch != 8 || err != nil {
+		t.Error(ch, err)
+	}
+	if _, err := channelOf("Not connected.\n"); err == nil {
+		t.Error("accepted no link")
+	}
 }

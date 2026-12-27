@@ -2,9 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -88,4 +94,48 @@ func (g *gate) next(r reach) bool {
 		g.open = false
 	}
 	return g.open
+}
+
+func command(ctx context.Context, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput()
+	if err != nil {
+		// Not the arguments: they can hold the password.
+		return "", fmt.Errorf("%s %s: %w: %s", args[0], args[1], err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+func uplinkDNS(ctx context.Context) []string {
+	out, err := command(ctx, "nmcli", "-g", "IP4.DNS", "dev", "show", uplink)
+	if err != nil {
+		return nil
+	}
+	return parseDNS(out)
+}
+
+func parseDNS(out string) []string {
+	var dns []string
+	for _, s := range strings.FieldsFunc(out, func(r rune) bool { return r == '|' || r == ' ' || r == '\n' }) {
+		if net.ParseIP(s) != nil {
+			dns = append(dns, s)
+		}
+	}
+	return dns
+}
+
+var freqLine = regexp.MustCompile(`freq: (\d+)`)
+
+// channelOf reads the 2.4 GHz channel from `iw dev wlan0 link`.
+func channelOf(link string) (int, error) {
+	m := freqLine.FindStringSubmatch(link)
+	if m == nil {
+		return 0, errors.New("not connected to a Wi-Fi network")
+	}
+	f, _ := strconv.Atoi(m[1])
+	if ch := (f - 2407) / 5; ch >= 1 && ch <= 13 {
+		return ch, nil
+	}
+	return 0, fmt.Errorf("no setup channel for %d MHz", f)
 }
