@@ -17,6 +17,7 @@ const (
 	Offline              // no contact for a while
 	NeedLogin
 	Record
+	Notice // a ready-made picture, such as the setup QR code
 )
 
 // State is an immutable snapshot passed from the poller to the display loop.
@@ -24,6 +25,7 @@ type State struct {
 	Mode    Mode
 	Art     *Art
 	Playing bool
+	Picture *Frame // for Notice
 }
 
 const (

@@ -254,7 +254,7 @@ func TestSpinDrawsOnlyWhenNeeded(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 		defer cancel()
 		p, beats := &fakePanel{}, 0
-		spin(ctx, p, &st, 50, 20, func() { beats++ })
+		spin(ctx, p, st.Load, 50, 20, func() { beats++ })
 		return p.shown, beats
 	}
 	if n, beats := count(&State{Mode: Record, Art: quadArt(), Playing: true}); n < 60 || beats != 2 {

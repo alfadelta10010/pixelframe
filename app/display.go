@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"image/color"
-	"sync/atomic"
 	"time"
 )
 
@@ -22,7 +21,7 @@ var ringColour = map[Mode]color.RGBA{
 
 // spin draws the current state until ctx ends. It redraws only while the record turns or the
 // state changes; alive is called about once a second as proof that the panel still responds.
-func spin(ctx context.Context, d Display, state *atomic.Pointer[State], fps, rpm float64, alive func()) {
+func spin(ctx context.Context, d Display, state func() *State, fps, rpm float64, alive func()) {
 	r := newRenderer()
 	frame := new(Frame)
 	tick := time.NewTicker(time.Duration(float64(time.Second) / fps))
@@ -38,7 +37,7 @@ func spin(ctx context.Context, d Display, state *atomic.Pointer[State], fps, rpm
 		dt := min(now.Sub(last), 250*time.Millisecond).Seconds()
 		last = now
 
-		st := state.Load()
+		st := state()
 		turning := st.Mode == Record && st.Playing
 		if turning {
 			angle += 360 * rpm / 60 * dt
@@ -48,9 +47,12 @@ func spin(ctx context.Context, d Display, state *atomic.Pointer[State], fps, rpm
 		}
 		beat := now.Sub(lastAlive) >= time.Second
 		if turning || st != shown {
-			if st.Mode == Record {
+			switch st.Mode {
+			case Record:
 				r.record(frame, st.Art, angle)
-			} else {
+			case Notice:
+				*frame = *st.Picture
+			default:
 				r.ring(frame, ringColour[st.Mode])
 			}
 			shown = st

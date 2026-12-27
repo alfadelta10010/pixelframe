@@ -107,7 +107,7 @@ func run(ctx context.Context, o options) error {
 	p := &poller{src: sp, state: &state}
 	go p.run(ctx)
 	notify("READY=1")
-	spin(ctx, d, &state, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
+	spin(ctx, d, state.Load, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
 	notify("STOPPING=1")
 	return nil
 }
@@ -134,7 +134,7 @@ func demo(ctx context.Context, o options) error {
 	defer d.Close()
 	var state atomic.Pointer[State]
 	state.Store(&State{Mode: Record, Art: scaleArt(sampleArt()), Playing: true})
-	spin(ctx, d, &state, o.fps, o.rpm, func() {})
+	spin(ctx, d, state.Load, o.fps, o.rpm, func() {})
 	return nil
 }
 
