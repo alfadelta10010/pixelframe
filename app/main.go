@@ -27,13 +27,14 @@ const usage = `usage: pixelframe [flags] <command>
   pattern   show a wiring test: red, green / blue, grey, white border (needs root)
   demo      spin a sample record without Spotify (needs root)
   auth      log in to Spotify; run as the service user, not root
+  portal    open a setup network when the Wi-Fi has a login page (needs root)
   preview   write sample frames as PNG files into the current directory
 
 flags:
 `
 
 type options struct {
-	dir, user, mapping                     string
+	dir, user, mapping, probe              string
 	brightness, slowdown, pwmBits, refresh int
 	fps, rpm                               float64
 	showRefresh                            bool
@@ -52,6 +53,7 @@ func main() {
 	flag.BoolVar(&o.showRefresh, "show-refresh", false, "print the panel refresh rate")
 	flag.Float64Var(&o.fps, "fps", 20, "frames per second while the record turns")
 	flag.Float64Var(&o.rpm, "rpm", 20, "record speed")
+	flag.StringVar(&o.probe, "probe", probeURL, "address that answers 204 when the internet is reachable")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage); flag.PrintDefaults() }
 	flag.Parse()
 	if flag.NArg() != 1 || o.brightness < 1 || o.brightness > 100 || o.pwmBits < 1 || o.pwmBits > 11 ||
@@ -72,6 +74,9 @@ func main() {
 		err = demo(ctx, o)
 	case "auth":
 		err = auth(ctx, o)
+	case "portal":
+		debug.SetGCPercent(50)
+		err = portal(ctx, o.probe)
 	case "preview":
 		err = preview()
 	default:

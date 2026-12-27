@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -101,6 +102,59 @@ func (g *gate) next(r reach) bool {
 		g.open = false
 	}
 	return g.open
+}
+
+func portal(ctx context.Context, url string) error {
+	if os.Geteuid() != 0 {
+		return errors.New("portal needs root to open the setup network")
+	}
+	pass, err := setupPassword(filepath.Join(portalState, "password"))
+	if err != nil {
+		return err
+	}
+	closeSetup() // leftovers of an earlier crash
+	defer closeSetup()
+	notify("READY=1")
+
+	var g gate
+	up := false
+	for {
+		r := probe(ctx, url, nil)
+		if r == unreachable {
+			// The system resolver may not work behind a login page; ask the network's own.
+			if dns := uplinkDNS(ctx); len(dns) > 0 {
+				r = probe(ctx, url, dns)
+			}
+		}
+		if ctx.Err() != nil {
+			return nil
+		}
+		want := g.next(r)
+		if want && !up {
+			log.Print("portal: this Wi-Fi wants a login; opening network ", setupSSID)
+			if err := openSetup(ctx, pass); err != nil {
+				log.Print("portal: ", err)
+				closeSetup()
+				g = gate{}
+			} else {
+				up = true
+			}
+		} else if !want && up {
+			log.Print("portal: closing network ", setupSSID)
+			closeSetup()
+			up = false
+		}
+		wait := 10 * time.Second
+		if r == online && !up {
+			wait = time.Minute
+		}
+		notify("WATCHDOG=1")
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(wait):
+		}
+	}
 }
 
 func openSetup(ctx context.Context, pass string) error {
