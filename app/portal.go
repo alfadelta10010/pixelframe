@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -28,6 +31,8 @@ const (
 	dnsConf     = "/etc/NetworkManager/dnsmasq-shared.d/pixelframe.conf"
 	probeURL    = "http://connectivitycheck.gstatic.com/generate_204"
 )
+
+var qrFile = filepath.Join(portalRun, "qr")
 
 type reach uint8
 
@@ -96,6 +101,57 @@ func (g *gate) next(r reach) bool {
 	return g.open
 }
 
+func openSetup(ctx context.Context, pass string) error {
+	link, err := command(ctx, "iw", "dev", uplink, "link")
+	if err != nil {
+		return err
+	}
+	ch, err := channelOf(link)
+	if err != nil {
+		return err
+	}
+	// Phones must use this network's own name servers, or its login page may not be found.
+	conf := ""
+	if dns := uplinkDNS(ctx); len(dns) > 0 {
+		conf = "no-resolv\n"
+		for _, s := range dns {
+			conf += "server=" + s + "\n"
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(dnsConf), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(dnsConf, []byte(conf), 0o644); err != nil {
+		return err
+	}
+	for _, args := range [][]string{
+		{"iw", "dev", uplink, "interface", "add", setupIface, "type", "__ap"},
+		{"nmcli", "dev", "set", setupIface, "managed", "yes"},
+		// The radio has one channel at a time, so the setup network shares the uplink's.
+		{"nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", setupIface, "con-name", setupIface,
+			"autoconnect", "no", "ssid", setupSSID, "802-11-wireless.mode", "ap",
+			"802-11-wireless.band", "bg", "802-11-wireless.channel", strconv.Itoa(ch),
+			"wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.pairwise", "ccmp",
+			"wifi-sec.pmf", "disable", "wifi-sec.psk", pass,
+			"ipv4.method", "shared", "ipv4.addresses", setupSubnet, "ipv6.method", "disabled"},
+		{"nmcli", "--wait", "25", "con", "up", setupIface},
+	} {
+		if _, err := command(ctx, args...); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(qrFile, []byte("WIFI:T:WPA;S:"+setupSSID+";P:"+pass+";;"), 0o644)
+}
+
+// closeSetup removes everything openSetup made; it is safe to call when nothing is there.
+func closeSetup() {
+	ctx := context.Background()
+	os.Remove(qrFile)
+	os.Remove(dnsConf)
+	command(ctx, "nmcli", "con", "delete", setupIface)
+	command(ctx, "iw", "dev", setupIface, "del")
+}
+
 func command(ctx context.Context, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -138,4 +194,16 @@ func channelOf(link string) (int, error) {
 		return ch, nil
 	}
 	return 0, fmt.Errorf("no setup channel for %d MHz", f)
+}
+
+// setupPassword returns the setup network's password, made up once per device.
+func setupPassword(path string) (string, error) {
+	if b, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(b))) >= 8 {
+		return strings.TrimSpace(string(b)), nil
+	}
+	pass := strings.ToLower(rand.Text()[:10])
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", err
+	}
+	return pass, os.WriteFile(path, []byte(pass+"\n"), 0o600)
 }
