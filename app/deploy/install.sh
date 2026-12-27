@@ -17,7 +17,8 @@ if [ -n "$running" ]; then systemctl stop $running; fi
 install -m 0755 pixelframe /usr/local/bin/pixelframe.new
 mv /usr/local/bin/pixelframe.new /usr/local/bin/pixelframe
 install -m 0644 pixelframe.service pixelframe-portal.service /etc/systemd/system/
-systemctl daemon-reload
+install -D -m 0644 watchdog.conf /etc/systemd/system.conf.d/90-pixelframe-watchdog.conf
+systemctl daemon-reexec # also reloads the units
 # Leaves enabling and starting to you, until a login exists.
 if [ -n "$running" ]; then systemctl start $running; fi
 echo "installed"
