@@ -35,9 +35,6 @@ grep -q "^dtoverlay=disable-bt" $boot || printf "\n[all]\ndtoverlay=disable-bt\n
 
 systemctl disable getty@tty1.service keyboard-setup.service console-setup.service
 
-# Log and disk cleanup run from systemd timers instead.
-systemctl disable cron.service
-
 systemctl disable udisks2.service
 
 # The Zero has no such chip.
