@@ -7,7 +7,6 @@ the Adafruit RGB Matrix Bonnet. The record stops at its current angle when playb
 |---|---|
 | `app/` | The program for the Pi, in Go (one static ARMv6 binary) |
 | `3dprint/` | The stand: models, generator and checks |
-| `PIXELFRAME.md` | The Pi itself: access, network, OS, hardware |
 
 ## Build and install
 
