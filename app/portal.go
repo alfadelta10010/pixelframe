@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"rsc.io/qr"
 )
 
 // Wi-Fi with a login page: the page must see the login come from this Pi. While such a page
@@ -206,4 +208,51 @@ func setupPassword(path string) (string, error) {
 		return "", err
 	}
 	return pass, os.WriteFile(path, []byte(pass+"\n"), 0o600)
+}
+
+// qrFrame draws text as a QR code with 2x2 LEDs per module, lit background, dark modules.
+func qrFrame(text string) (*Frame, error) {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return nil, err
+	}
+	margin := (panel - 2*code.Size) / 2
+	if margin < 2 {
+		return nil, errors.New("QR code does not fit the panel")
+	}
+	f := new(Frame)
+	for y := range panel {
+		for x := range panel {
+			mx, my := x-margin, y-margin
+			if mx >= 0 && my >= 0 && code.Black(mx/2, my/2) {
+				continue
+			}
+			o := (y*panel + x) * 3
+			f[o], f[o+1], f[o+2] = 150, 150, 150
+		}
+	}
+	return f, nil
+}
+
+// watchNotice hands the QR code to the display loop while the portal service asks for it.
+func watchNotice(ctx context.Context, path string, set func(*State)) {
+	shown := ""
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		b, _ := os.ReadFile(path) // absent most of the time
+		if text := string(b); text != shown {
+			shown = text
+			if f, err := qrFrame(text); text != "" && err == nil {
+				set(&State{Mode: Notice, Picture: f})
+			} else {
+				set(nil)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }

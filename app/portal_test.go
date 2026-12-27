@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestProbe(t *testing.T) {
@@ -61,5 +64,40 @@ func TestParseNetworkTools(t *testing.T) {
 	}
 	if _, err := channelOf("Not connected.\n"); err == nil {
 		t.Error("accepted no link")
+	}
+}
+
+func TestSetupPasswordAndNotice(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "d", "password")
+	a, err := setupPassword(file)
+	b, _ := setupPassword(file)
+	if err != nil || len(a) != 10 || a != b {
+		t.Fatal(a, b, err)
+	}
+	f, err := qrFrame("WIFI:T:WPA;S:" + setupSSID + ";P:" + a + ";;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at(f, 0, 0) == [3]byte{} || at(f, 3, 3) != [3]byte{} {
+		t.Error("expected a lit margin around a dark corner")
+	}
+
+	path := filepath.Join(t.TempDir(), "qr")
+	os.WriteFile(path, []byte("hello"), 0o600)
+	got := make(chan *State, 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go watchNotice(ctx, path, func(s *State) { got <- s })
+	if s := <-got; s == nil || s.Mode != Notice || s.Picture == nil {
+		t.Fatal("no notice")
+	}
+	os.Remove(path)
+	select {
+	case s := <-got:
+		if s != nil {
+			t.Error("notice stayed")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("notice not cleared")
 	}
 }

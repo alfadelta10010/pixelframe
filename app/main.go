@@ -107,7 +107,15 @@ func run(ctx context.Context, o options) error {
 	p := &poller{src: sp, state: &state}
 	go p.run(ctx)
 	notify("READY=1")
-	spin(ctx, d, state.Load, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
+	var notice atomic.Pointer[State]
+	go watchNotice(ctx, qrFile, notice.Store)
+	current := func() *State {
+		if n := notice.Load(); n != nil {
+			return n
+		}
+		return state.Load()
+	}
+	spin(ctx, d, current, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
 	notify("STOPPING=1")
 	return nil
 }
