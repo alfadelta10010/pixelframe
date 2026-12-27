@@ -130,3 +130,18 @@ func (r *Renderer) record(f *Frame, art *Art, angle float64) {
 		}
 	}
 }
+
+// ring draws the standby picture: an empty record whose colour tells the state.
+func (r *Renderer) ring(f *Frame, c color.RGBA) {
+	const outer = disc / 2.0
+	for y := range panel {
+		for x := range panel {
+			d := math.Hypot(float64(x)-centre, float64(y)-centre)
+			ring, dot := inside(d, outer)-inside(d, outer-2), inside(d, 3.5)/3
+			o := (y*panel + x) * 3
+			f[o] = uint8(float64(c.R) * (ring + dot))
+			f[o+1] = uint8(float64(c.G) * (ring + dot))
+			f[o+2] = uint8(float64(c.B) * (ring + dot))
+		}
+	}
+}
