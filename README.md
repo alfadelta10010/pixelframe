@@ -1,19 +1,25 @@
 # Spotify Matrix
 
-Shows the album art playing on Spotify as a spinning record on a 64x64 RGB LED panel, on a Raspberry Pi Zero W with
-the Adafruit RGB Matrix Bonnet. The record stops at its current angle when playback is paused.
+A small LED panel that shows the album art playing on Spotify as a spinning record. Pause the music and the record stops where it is.
+
+It runs on a Raspberry Pi Zero W and is made to be left alone: it starts at power-on, rides out Wi-Fi drops, dims at night, and helps you through Wi-Fi login pages with a QR code.
 
 | Folder / file | What it is |
 |---|---|
-| `app/` | The program for the Pi, in Go (one static ARMv6 binary) |
-| `3dprint/` | The stand: models, generator and checks |
+| `app/` | The program for the Pi, in Go |
+| `3dprint/` | The [3D-printed stand](3dprint/README.md) |
 
-## Parts and wiring
+## Parts
 
 - Raspberry Pi Zero W with a 40-pin header, and a microSD card
 - [Adafruit RGB Matrix Bonnet](https://learn.adafruit.com/adafruit-rgb-matrix-bonnet-for-raspberry-pi)
 - 64x64 HUB75 panel with an E address line (built with a Waveshare P2)
 - 5 V supply with a 5.5 x 2.1 mm plug, centre positive (built with a 6 A one)
+- Optional: the [stand](3dprint/README.md)
+
+The program is written for one 64x64 panel; other sizes need code changes.
+
+## Wiring
 
 With the power off:
 
@@ -23,45 +29,76 @@ With the power off:
 4. Connect the panel's power cable to the bonnet's `5V Out` terminals: red to +, black to -.
 5. Plug the 5 V supply into the bonnet's jack. It powers the Pi too.
 
-## Build and install
+The GPIO4-GPIO18 wire lets the Pi's hardware time each line. Without it, lines flash at random; to run that way, add `-mapping adafruit-hat` before `run` in `app/deploy/pixelframe.service`.
 
-The Pi needs Raspberry Pi OS Lite with NetworkManager, SSH, and a user called `spotify` with sudo. Building needs an x86-64 Linux computer with Go. Create your own app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard) for the client ID and secret, and add the account that will log in under its User Management.
+## Set up Spotify
+
+1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard).
+2. Add this redirect URI exactly: `http://127.0.0.1:8888/callback`
+3. Under User Management, add the Spotify account whose music the panel will show.
+4. Note the client ID and client secret. Keep the secret private.
+
+## Install
+
+The Pi needs Raspberry Pi OS Lite with SSH, NetworkManager, and a user called `spotify` with sudo.
+
+On an x86-64 Linux computer with Go:
 
 ```bash
 cd app
 go test ./...
-./build.sh             # first run downloads the pinned compiler and matrix library into app/.tools
-./deploy.sh spotify@<address of the Pi>   # copies and installs; asks for the sudo password
+./build.sh                                 # the first run downloads a compiler and the matrix library into app/.tools
+./deploy.sh spotify@<address of the Pi>    # copies and installs; asks for the sudo password
 ```
 
 Then on the Pi, once:
 
 ```bash
-nano /var/lib/pixelframe/config.env                    # Spotify client ID and secret
-pixelframe auth                                        # log in; works from a browser on any machine
+nano /var/lib/pixelframe/config.env        # Spotify client ID and secret, brightness, time zone
+pixelframe auth                            # prints a login link that works in a browser on any device
 sudo systemctl enable --now pixelframe
 ```
 
-The Spotify app (developer dashboard) must list this redirect URI exactly: `http://127.0.0.1:8888/callback`
+After approving the login on another device, the browser ends on a page that does not load. That is expected: copy its full address and paste it into `pixelframe auth` straight away.
+
+### Optional
+
+- **Wi-Fi with a login page:** `sudo systemctl enable --now pixelframe-portal`. The panel then shows a QR code when the Wi-Fi wants a login. Scan it to join the Pi's own network, and log in on the phone; the phone's traffic goes out through the Pi, so that logs in the Pi. If the page does not open, visit any `http://` address.
+- **Faster Pi:** `app/deploy/tune.sh`, for a Pi used only for this. **It turns off HDMI, the camera, Bluetooth, the local login screen, USB disk mounting and automatic package updates.** Check that SSH works and read the script before running it as root, then reboot and install updates by hand from then on. It says how to undo most changes, and keeps the original boot files as `.bak`.
 
 ## On the panel
 
 | Picture | Meaning |
 |---|---|
-| Spinning / still record | Playing / paused |
+| Spinning record | Playing |
+| Still record | Paused, or stopped in the last five minutes |
 | Grey ring | Nothing playing |
 | Blue ring | No contact with Spotify for 90 seconds |
 | Amber ring | Spotify login needed: run `pixelframe auth` |
-| QR code | The Wi-Fi has a login page: scan to join the network `pixelframe`, then log in on the phone |
+| QR code | The Wi-Fi has a login page: scan to log in |
 
-Brightness follows the time of day: `BRIGHTNESS` by day, `NIGHT_BRIGHTNESS` during `NIGHT` in `TIMEZONE`, all set in `/var/lib/pixelframe/config.env`. After a change: `sudo systemctl restart pixelframe`.
+## Settings
 
-`sudo pixelframe pattern` shows a wiring test: red, green / blue, grey, white border. `sudo pixelframe demo` spins a sample record without Spotify. Stop the service first.
+In `/var/lib/pixelframe/config.env`. After a change: `sudo systemctl restart pixelframe`.
 
-The bonnet has GPIO4 and GPIO18 joined by a soldered wire, so the Pi's hardware times each line; without it, lines flash at random. Refresh is held at 65 Hz because the Pi cannot keep a steady rate near its limit, which shows as brightness dips. On a bonnet without the wire, pass `-mapping adafruit-hat`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `BRIGHTNESS` | `40` | Percent by day. Brighter draws more current: check that the plug and wires stay cool |
+| `NIGHT_BRIGHTNESS` | `15` | Percent at night |
+| `NIGHT` | `22:00-08:00` | When night is |
+| `TIMEZONE` | `Europe/Paris` | Time zone name |
 
-For Wi-Fi with a login page, also run `sudo systemctl enable --now pixelframe-portal`. The phone's traffic goes out through the Pi, so logging in on the phone logs in the Pi. If the page does not pop up, open any `http://` address.
+`pixelframe -h` lists the other options, such as the record's speed.
 
-`app/deploy/tune.sh` is optional and speeds up a Pi used only for this. **It turns off HDMI, the camera, Bluetooth, the local login screen, USB disk mounting and automatic package updates**, so check that SSH works first and install updates by hand. Read it before running it as root, then reboot. It says how to undo most changes, and keeps the original boot files as `.bak`.
+## If something is wrong
 
-Logs: `journalctl -u pixelframe`. All settings: `pixelframe -h`.
+- **Logs:** `journalctl -u pixelframe`
+- **Wrong colours or missing lines:** `sudo systemctl stop pixelframe`, then `sudo pixelframe pattern` shows red, green, blue and grey areas in a white border. `sudo pixelframe demo` spins a sample record without Spotify.
+- **Brightness wavers:** the refresh rate is held at 65 Hz because the Pi Zero cannot keep a steady rate near its limit. Do not raise it.
+
+## Credits and licences
+
+- **Original project:** [spotify-matrix](https://github.com/tnarla/spotify-matrix) by tnarla.
+- **Stand:** based on [Tischständer für Waveshare RGB-Matrix-P2-64x64](https://www.printables.com/model/1554595-tischstander-fur-waveshare-rgb-matrix-p2-64x64/) by **Joerg B.**, CC BY-NC. Everything in `3dprint/` is for non-commercial use only; see its [licence and list of changes](3dprint/README.md).
+- **LED panel driver:** [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) by Henner Zeller, GPL. `build.sh` downloads it.
+- **Code:** no licence has been chosen yet.
