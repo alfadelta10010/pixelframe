@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"testing"
@@ -58,6 +59,20 @@ func TestScaleOddSizes(t *testing.T) {
 			if v != 100 {
 				t.Fatalf("%v: got %d", s, v)
 			}
+		}
+	}
+}
+
+func TestPickCover(t *testing.T) {
+	c := func(w ...int) (r []coverImage) {
+		for _, x := range w {
+			r = append(r, coverImage{fmt.Sprint(x), x})
+		}
+		return
+	}
+	for want, in := range map[string][]coverImage{"300": c(640, 300, 64), "64": c(64), "": nil, "640": c(640), "100": c(64, 100, 30)} {
+		if got := pickCover(in); got != want {
+			t.Errorf("%v: got %q", in, got)
 		}
 	}
 }
