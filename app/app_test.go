@@ -43,9 +43,16 @@ func TestRecordTurnsClockwise(t *testing.T) {
 	if at(f, 0, 0) != [3]byte{} || at(f, 32, 32) != [3]byte{} {
 		t.Fatal("corner and spindle hole must be black")
 	}
-	for _, p := range [][2]int{{0, 31}, {63, 32}, {31, 0}, {32, 63}} { // art reaches all four edges
+	for _, p := range [][2]int{{1, 31}, {62, 32}, {31, 1}, {32, 62}} { // art reaches the one-LED border
 		if c := at(f, p[0], p[1]); max(c[0], c[1], c[2]) < 200 {
 			t.Fatalf("dark edge at %v: %v", p, c)
+		}
+	}
+	for i := range panel {
+		for _, p := range [][2]int{{0, i}, {63, i}, {i, 0}, {i, 63}} {
+			if c := at(f, p[0], p[1]); c != [3]byte{} {
+				t.Fatalf("border lit at %v: %v", p, c)
+			}
 		}
 	}
 	r.record(f, a, 90)

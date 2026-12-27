@@ -9,7 +9,8 @@ import (
 // Geometry of the 64x64 panel and the record drawn on it.
 const (
 	panel      = 64
-	disc       = panel // album art diameter: edge to edge
+	margin     = 1                // dark LEDs around the record
+	disc       = panel - 2*margin // album art diameter
 	frameBytes = panel * panel * 3
 )
 
