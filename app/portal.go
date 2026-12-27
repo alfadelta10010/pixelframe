@@ -64,3 +64,28 @@ func probe(ctx context.Context, url string, dns []string) reach {
 	}
 	return unreachable
 }
+
+// gate decides when the setup network opens and closes, so that one odd answer changes nothing.
+type gate struct {
+	open            bool
+	captive, online int
+	lost            int
+}
+
+// next takes one probe result and reports whether the setup network should be open.
+func (g *gate) next(r reach) bool {
+	switch r {
+	case captive:
+		g.captive, g.online, g.lost = g.captive+1, 0, 0
+	case online:
+		g.captive, g.online, g.lost = 0, g.online+1, 0
+	default:
+		g.captive, g.online, g.lost = 0, 0, g.lost+1
+	}
+	if !g.open && g.captive >= 2 {
+		g.open = true
+	} else if g.open && (g.online >= 2 || g.lost >= 12) {
+		g.open = false
+	}
+	return g.open
+}

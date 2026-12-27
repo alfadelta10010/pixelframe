@@ -26,3 +26,27 @@ func TestProbe(t *testing.T) {
 		t.Errorf("closed server: got %d", got)
 	}
 }
+
+func TestGate(t *testing.T) {
+	var g gate
+	step := func(r reach, want bool) {
+		t.Helper()
+		if g.next(r) != want {
+			t.Fatalf("after %d: open is %v", r, !want)
+		}
+	}
+	step(captive, false) // one odd answer is not enough
+	step(online, false)
+	step(captive, false)
+	step(captive, true)
+	step(online, true)
+	step(captive, true) // login not finished
+	step(online, true)
+	step(online, false)
+	step(captive, false)
+	step(captive, true)
+	for range 11 {
+		step(unreachable, true)
+	}
+	step(unreachable, false) // the Wi-Fi itself is gone
+}
