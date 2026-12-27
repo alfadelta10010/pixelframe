@@ -22,6 +22,7 @@ const usage = `usage: pixelframe [flags] <command>
 
   run       show what is playing (needs root for the panel)
   pattern   show a wiring test: red, green / blue, grey, white border (needs root)
+  auth      log in to Spotify; run as the service user, not root
 
 flags:
 `
@@ -62,6 +63,8 @@ func main() {
 		err = run(ctx, o)
 	case "pattern":
 		err = pattern(ctx, o)
+	case "auth":
+		err = auth(ctx, o)
 	default:
 		flag.Usage()
 		os.Exit(2)
@@ -111,6 +114,28 @@ func pattern(ctx context.Context, o options) error {
 	d.Show(f)
 	log.Print("pattern on the panel; Ctrl-C to stop")
 	<-ctx.Done()
+	return nil
+}
+
+func auth(ctx context.Context, o options) error {
+	if os.Geteuid() == 0 {
+		return fmt.Errorf("run auth as user %s, not root, or the service cannot update the login", o.user)
+	}
+	cfg, err := readConfig(filepath.Join(o.dir, "config.env"))
+	if err != nil {
+		return err
+	}
+	sp, err := newSpotify(cfg, filepath.Join(o.dir, "token.json"))
+	if err != nil {
+		return err
+	}
+	if err := sp.login(ctx, os.Stdin, os.Stdout); err != nil {
+		return err
+	}
+	if _, err := sp.Current(ctx); err != nil {
+		return fmt.Errorf("logged in, but Spotify refused the first request: %w", err)
+	}
+	fmt.Println("\nLogged in. The frame picks it up within a few seconds.")
 	return nil
 }
 
