@@ -7,3 +7,6 @@ touch /etc/cloud/cloud-init.disabled
 
 # Power saving makes the Wi-Fi slow to answer.
 printf "[connection]\nwifi.powersave=2\n" > /etc/NetworkManager/conf.d/90-pixelframe-powersave.conf
+
+# Unused here. Undo: systemctl enable bluetooth
+systemctl disable bluetooth.service
