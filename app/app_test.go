@@ -10,8 +10,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -199,6 +201,38 @@ func TestPollerLifecycle(t *testing.T) {
 	p.step(ctx)
 	if st.Load().Mode != Record {
 		t.Fatal("new login not picked up")
+	}
+}
+
+func TestLoginByPaste(t *testing.T) {
+	_, s := newFake(t)
+	s.redirect = "http://127.0.0.1:1/callback" // port cannot be opened, so only pasting works
+	in, typed := io.Pipe()
+	shown, out := io.Pipe()
+	done := make(chan error, 1)
+	go func() { done <- s.login(context.Background(), in, out) }()
+	go func() {
+		buf := make([]byte, 4096)
+		var text string
+		for !strings.Contains(text, "\n\n2.") && !strings.Contains(text, "2. If") {
+			n, _ := shown.Read(buf)
+			text += string(buf[:n])
+		}
+		go io.Copy(io.Discard, shown)
+		u, _ := url.Parse(strings.Fields(text[strings.Index(text, s.accounts):])[0])
+		io.WriteString(typed, "http://127.0.0.1:1/callback?code=x&state=wrong\n")
+		io.WriteString(typed, "http://127.0.0.1:1/callback?code=x&state="+u.Query().Get("state")+"\n")
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("login did not finish")
+	}
+	if b, _ := os.ReadFile(s.tokenFile); !strings.Contains(string(b), "r2") {
+		t.Fatalf("login not saved: %s", b)
 	}
 }
 
