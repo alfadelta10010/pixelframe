@@ -25,6 +25,7 @@ const usage = `usage: pixelframe [flags] <command>
 
   run       show what is playing (needs root for the panel)
   pattern   show a wiring test: red, green / blue, grey, white border (needs root)
+  demo      spin a sample record without Spotify (needs root)
   auth      log in to Spotify; run as the service user, not root
   preview   write sample frames as PNG files into the current directory
 
@@ -67,6 +68,8 @@ func main() {
 		err = run(ctx, o)
 	case "pattern":
 		err = pattern(ctx, o)
+	case "demo":
+		err = demo(ctx, o)
 	case "auth":
 		err = auth(ctx, o)
 	case "preview":
@@ -120,6 +123,18 @@ func pattern(ctx context.Context, o options) error {
 	d.Show(f)
 	log.Print("pattern on the panel; Ctrl-C to stop")
 	<-ctx.Done()
+	return nil
+}
+
+func demo(ctx context.Context, o options) error {
+	d, err := openDisplay(o, o.user)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	var state atomic.Pointer[State]
+	state.Store(&State{Mode: Record, Art: scaleArt(sampleArt()), Playing: true})
+	spin(ctx, d, &state, o.fps, o.rpm, func() {})
 	return nil
 }
 
