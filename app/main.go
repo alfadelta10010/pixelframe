@@ -21,6 +21,7 @@ import (
 const usage = `usage: pixelframe [flags] <command>
 
   run       show what is playing (needs root for the panel)
+  pattern   show a wiring test: red, green / blue, grey, white border (needs root)
 
 flags:
 `
@@ -59,6 +60,8 @@ func main() {
 	switch flag.Arg(0) {
 	case "run":
 		err = run(ctx, o)
+	case "pattern":
+		err = pattern(ctx, o)
 	default:
 		flag.Usage()
 		os.Exit(2)
@@ -94,6 +97,20 @@ func run(ctx context.Context, o options) error {
 	notify("READY=1")
 	spin(ctx, d, &state, o.fps, o.rpm, func() { notify("WATCHDOG=1") })
 	notify("STOPPING=1")
+	return nil
+}
+
+func pattern(ctx context.Context, o options) error {
+	d, err := openDisplay(o, o.user)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	f := new(Frame)
+	newRenderer().quadrants(f)
+	d.Show(f)
+	log.Print("pattern on the panel; Ctrl-C to stop")
+	<-ctx.Done()
 	return nil
 }
 
