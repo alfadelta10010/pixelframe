@@ -236,6 +236,29 @@ func TestLoginByPaste(t *testing.T) {
 	}
 }
 
+type fakePanel struct{ shown int }
+
+func (p *fakePanel) Show(*Frame) { p.shown++ }
+func (p *fakePanel) Close()      {}
+
+func TestSpinDrawsOnlyWhenNeeded(t *testing.T) {
+	count := func(s *State) (int, int) {
+		var st atomic.Pointer[State]
+		st.Store(s)
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer cancel()
+		p, beats := &fakePanel{}, 0
+		spin(ctx, p, &st, 50, 20, func() { beats++ })
+		return p.shown, beats
+	}
+	if n, beats := count(&State{Mode: Record, Art: quadArt(), Playing: true}); n < 60 || beats != 2 {
+		t.Errorf("playing: %d frames, %d beats", n, beats)
+	}
+	if n, beats := count(&State{Mode: Record, Art: quadArt()}); n > 3 || beats != 2 {
+		t.Errorf("paused: %d frames, %d beats", n, beats)
+	}
+}
+
 func BenchmarkRecord(b *testing.B) {
 	r, a, f := newRenderer(), quadArt(), new(Frame)
 	for i := range b.N {
