@@ -1,0 +1,23 @@
+[Unit]
+Description=Spotify record on the LED panel
+# Starts without waiting for the network; the program retries until it is online.
+After=basic.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# Starts as root for the panel hardware, then switches itself to user spotify.
+ExecStart=/usr/local/bin/pixelframe run
+Restart=always
+RestartSec=5
+WatchdogSec=30
+TimeoutStopSec=10
+MemoryMax=96M
+MemorySwapMax=0
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pixelframe
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
