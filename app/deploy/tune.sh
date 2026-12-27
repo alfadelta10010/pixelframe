@@ -16,3 +16,9 @@ systemctl disable NetworkManager-wait-online.service
 
 # These load the core at random times; run apt update by hand. Undo: systemctl enable <name>
 systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer
+
+# Raspberry Pi firmware turns these off, and MemoryMax in the service then does nothing.
+if ! grep -q cgroup_enable=memory /boot/firmware/cmdline.txt; then
+	cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.bak
+	sed -i "1s/\$/ cgroup_enable=memory/" /boot/firmware/cmdline.txt
+fi
