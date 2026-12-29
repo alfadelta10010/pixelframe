@@ -6,7 +6,7 @@ It is built to be plugged in and left alone, even in someone else's home:
 
 - **Smooth:** a steady 65 frames per second on a Raspberry Pi Zero W, using about 25 MB of memory.
 - **Starts by itself** at power-on, and recovers from Wi-Fi and Spotify outages.
-- **Wi-Fi with a login page:** the panel shows a QR code, and you log in on your phone.
+- **Wi-Fi with a login page:** the panel shows a QR code, you log in on your phone, and it can log in again by itself.
 - **Dims at night**, on a schedule you choose.
 - **Has its own stand**, 3D-printed, that packs flat for shipping.
 
@@ -69,7 +69,9 @@ After approving the login on another device, the browser ends on a page that doe
 
 ### Optional
 
-- **Wi-Fi with a login page:** `sudo systemctl enable --now pixelframe-portal`. The panel then shows a QR code when the Wi-Fi wants a login. Scan it to join the Pi's own network, and log in on the phone; the phone's traffic goes out through the Pi, so that logs in the Pi. If the page does not open, visit any `http://` address.
+- **Wi-Fi with a login page:** `sudo systemctl enable --now pixelframe-portal`. When the Wi-Fi wants a login, the panel shows a QR code; scan it to join the Pi's own network.
+  - If the page is a plain name and password form, such as FortiGate's, the phone shows the Pi's own form. The Pi then logs in, and if you leave **Save** ticked, it logs in again by itself whenever the Wi-Fi throws it out. The login is stored unencrypted in `/var/lib/pixelframe-portal/login.json`, readable by root only, and is only sent to the same page address on a Wi-Fi with the same name. Delete the file to forget it.
+  - For any other page, log in on the phone as usual. Its traffic goes out through the Pi, so that logs in the Pi. If the page does not open, visit any `http://` address.
 - **Faster Pi:** `app/deploy/tune.sh`, for a Pi used only for this. **It turns off HDMI, the camera, Bluetooth, the local login screen, USB disk mounting and automatic package updates.** Check that SSH works and read the script before running it as root, then reboot and install updates by hand from then on. It says how to undo most changes, and keeps the original boot files as `.bak`.
 
 ## On the panel
