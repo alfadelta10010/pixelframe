@@ -23,11 +23,14 @@ import (
 // Wi-Fi with a login page: the page must see the login come from this Pi. While such a page
 // blocks us, the Pi opens its own small network and passes a phone's traffic on through its own
 // address, so logging in on the phone logs in the Pi. The panel shows a QR code to join.
+// If the page is a plain name and password form, the phone gets the Pi's own form instead, and
+// the Pi can save the answer and log in by itself from then on.
 
 const (
 	setupSSID   = "pixelframe"
 	setupSubnet = "10.77.0.1/24"
 	setupIface  = "ap0"
+	formAddr    = "10.77.0.1:8077"
 	uplink      = "wlan0"
 	portalRun   = "/run/pixelframe-portal"
 	portalState = "/var/lib/pixelframe-portal"
@@ -50,21 +53,11 @@ const (
 func probe(ctx context.Context, url string, dns []string) reach {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	dialer := &net.Dialer{}
-	if len(dns) > 0 {
-		dialer.Resolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, network, net.JoinHostPort(dns[0], "53"))
-		}}
-	}
-	client := http.Client{
-		Transport:     &http.Transport{DialContext: dialer.DialContext, DisableKeepAlives: true},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return unreachable
 	}
-	res, err := client.Do(req)
+	res, err := webClient(dns).Do(req)
 	if err != nil {
 		return unreachable
 	}
@@ -118,14 +111,23 @@ func portal(ctx context.Context, url string) error {
 
 	var g gate
 	var tail reviver
+	auto := &autoLogin{probe: url, file: filepath.Join(portalState, "login.json"), page: filepath.Join(portalState, "page.html")}
+	stopForm := func() {}
+	defer func() { stopForm() }()
 	up := false
 	for {
+		var dns []string
 		r := probe(ctx, url, nil)
 		if r == unreachable {
 			// The system resolver may not work behind a login page; ask the network's own.
-			if dns := uplinkDNS(ctx); len(dns) > 0 {
-				r = probe(ctx, url, dns)
+			if own := uplinkDNS(ctx); len(own) > 0 {
+				if r = probe(ctx, url, own); r != unreachable {
+					dns = own
+				}
 			}
+		}
+		if r == captive && auto.retry(ctx, uplinkSSID(ctx), dns) {
+			r = online
 		}
 		if ctx.Err() != nil {
 			return nil
@@ -139,9 +141,12 @@ func portal(ctx context.Context, url string) error {
 				g = gate{}
 			} else {
 				up = true
+				stopForm = offerForm(ctx, auto, dns)
 			}
 		} else if !want && up {
 			log.Print("portal: closing network ", setupSSID)
+			stopForm()
+			stopForm = func() {}
 			closeSetup()
 			up = false
 		}
@@ -163,6 +168,36 @@ func portal(ctx context.Context, url string) error {
 		}
 	}
 }
+
+// offerForm shows phones the Pi's own login form if it can fill in the network's page. Otherwise
+// phones reach that page directly.
+func offerForm(ctx context.Context, auto *autoLogin, dns []string) (stop func()) {
+	auto.mu.Lock()
+	_, err := auto.find(ctx, dns)
+	auto.mu.Unlock()
+	if err != nil {
+		log.Print("portal: leaving the login page to the phone: ", err)
+		return func() {}
+	}
+	form := &phoneForm{auto: auto, ssid: uplinkSSID(ctx), dns: dns, ctx: ctx, done: passPhones}
+	stop, err = form.serve(formAddr)
+	if err == nil {
+		_, err = command(ctx, "nft", "add table ip pixelframe; "+
+			"add chain ip pixelframe phone { type nat hook prerouting priority -110; }; "+
+			"add rule ip pixelframe phone iifname "+setupIface+" tcp dport 80 redirect to :8077")
+		if err != nil {
+			stop()
+		}
+	}
+	if err != nil {
+		log.Print("portal: ", err)
+		return func() {}
+	}
+	return stop
+}
+
+// passPhones stops sending phones to the Pi's form.
+func passPhones() { command(context.Background(), "nft", "delete table ip pixelframe") }
 
 func openSetup(ctx context.Context, pass string) error {
 	link, err := command(ctx, "iw", "dev", uplink, "link")
@@ -211,6 +246,7 @@ func closeSetup() {
 	ctx := context.Background()
 	os.Remove(qrFile)
 	os.Remove(dnsConf)
+	passPhones()
 	command(ctx, "nmcli", "con", "delete", setupIface)
 	command(ctx, "iw", "dev", setupIface, "del")
 }
@@ -242,6 +278,17 @@ func parseDNS(out string) []string {
 		}
 	}
 	return dns
+}
+
+var ssidLine = regexp.MustCompile(`(?m)^\s*SSID: (.+)$`)
+
+// uplinkSSID names the Wi-Fi in use, or is empty.
+func uplinkSSID(ctx context.Context) string {
+	link, _ := command(ctx, "iw", "dev", uplink, "link")
+	if m := ssidLine.FindStringSubmatch(link); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 var freqLine = regexp.MustCompile(`freq: (\d+)`)

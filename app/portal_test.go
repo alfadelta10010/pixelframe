@@ -62,6 +62,9 @@ func TestParseNetworkTools(t *testing.T) {
 	if ch, err := channelOf("Connected to aa\n\tSSID: x\n\tfreq: 2447.0\n"); ch != 8 || err != nil {
 		t.Error(ch, err)
 	}
+	if m := ssidLine.FindStringSubmatch("Connected to aa (on wlan0)\n\tSSID: My flat\n\tfreq: 2447.0\n"); m == nil || m[1] != "My flat" {
+		t.Error(m)
+	}
 	if _, err := channelOf("Not connected.\n"); err == nil {
 		t.Error("accepted no link")
 	}

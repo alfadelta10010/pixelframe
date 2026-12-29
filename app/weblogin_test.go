@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // fakeGate behaves like a FortiGate firewall: every page leads to its login form until the
@@ -106,5 +109,66 @@ func TestSavedLogin(t *testing.T) {
 	got := loadLogin(path)
 	if !got.fits("flat", &loginPage{host: "h:1000"}) || got.fits("cafe", &loginPage{host: "h:1000"}) || got.fits("flat", &loginPage{host: "evil:1000"}) {
 		t.Error("sent to the wrong place", got)
+	}
+}
+
+func TestPhoneFormThenAutomaticLogin(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	g := newGate(t, false)
+	auto := &autoLogin{probe: g.URL + "/generate_204", file: filepath.Join(dir, "login.json"), page: filepath.Join(dir, "page.html")}
+	released := 0
+	form := &phoneForm{auto: auto, ssid: "flat <b>", ctx: ctx, done: func() { released++ }}
+	send := func(v url.Values) string {
+		w, method := httptest.NewRecorder(), "POST"
+		if v == nil {
+			method = "GET"
+		}
+		r := httptest.NewRequest(method, "http://captive.apple.com/hotspot-detect.html", strings.NewReader(v.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		form.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	if s := send(nil); !strings.Contains(s, "flat &lt;b&gt;") || strings.Contains(s, "%!") {
+		t.Fatal(s)
+	}
+	if s := send(url.Values{"user": {"ann"}, "pass": {"no"}, "save": {"1"}}); !strings.Contains(s, "refused") || loadLogin(auto.file) != nil || released != 0 {
+		t.Fatal("wrong password:", s)
+	}
+	good := url.Values{"user": {"ann"}, "pass": {"p&ss w=rd é"}}
+	if s := send(good); !strings.Contains(s, "not saved") || loadLogin(auto.file) != nil || released != 1 {
+		t.Fatal("without saving:", s)
+	}
+	g.in.Store(false)
+	if auto.retry(ctx, "flat <b>", nil) {
+		t.Fatal("logged in with nothing saved")
+	}
+	good.Set("save", "1")
+	if s := send(good); !strings.Contains(s, "by itself") {
+		t.Fatal("saving:", s)
+	}
+	if b, _ := os.ReadFile(auto.page); !strings.Contains(string(b), "magic") || strings.Contains(string(b), "p&ss") {
+		t.Fatal("page copy:", string(b))
+	}
+
+	g.in.Store(false) // thrown out
+	posts := g.posts.Load()
+	if auto.retry(ctx, "cafe", nil) || g.posts.Load() != posts {
+		t.Fatal("login sent on another Wi-Fi")
+	}
+	if !auto.retry(ctx, "flat <b>", nil) || !g.in.Load() {
+		t.Fatal("no automatic login")
+	}
+
+	g.in.Store(false) // the password was changed
+	(&savedLogin{"flat <b>", loadLogin(auto.file).Host, "ann", "old"}).save(auto.file)
+	posts = g.posts.Load()
+	if auto.retry(ctx, "flat <b>", nil) || auto.retry(ctx, "flat <b>", nil) || g.posts.Load() != posts+1 {
+		t.Fatal("a refused login must wait before the next try")
+	}
+	auto.fails = 50
+	auto.next = time.Time{}
+	auto.retry(ctx, "flat <b>", nil)
+	if d := time.Until(auto.next); d < 14*time.Minute || d > 15*time.Minute {
+		t.Fatal("wait", d)
 	}
 }
