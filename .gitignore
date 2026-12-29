@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 .venv/
 /env
+/env2
 
 # Photos and private notes stay on this computer
 *.jpg
